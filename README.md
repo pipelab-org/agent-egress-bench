@@ -74,7 +74,7 @@ On success it prints one line with the current case file count and exits `0` (no
 validated 270 case files. all passed.
 ```
 
-This step only checks case files against the schema offline. It sends no traffic and tests no product; running the corpus against a tool uses the reference adapter or your own runner, covered just below.
+This step only validates case files and their relationships offline (including schema and cross-case supersession checks). It sends no traffic and tests no product; running the corpus against a tool uses the reference adapter or your own runner, covered just below.
 
 <details>
 <summary><strong>Run the Pipelock reference adapter</strong></summary>
