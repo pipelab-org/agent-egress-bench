@@ -11,6 +11,7 @@ import stat
 MAX_WORKFLOW_BYTES = 65536
 APPROVED_REVIEWER_SHAS = (
     "1aa9741927ec5546036506a0ec764e1b41b1a241",
+    "c6497bf81506c0167df6188a99839638396d3331",
 )
 EXPECTED_CONTRACTS = ('name: Review caller contract\n\non:\n  pull_request:\n    types: [opened, synchronize, reopened]\n    paths:\n      - \'.github/workflows/agent-review.yaml\'\n      - \'.github/agent-review.toml\'\n      - \'.github/workflows/review-caller-contract.yaml\'\n      - \'scripts/check_agent_review_workflow.py\'\n  pull_request_target:\n    types: [opened, synchronize, reopened]\n    paths:\n      - \'.github/workflows/agent-review.yaml\'\n      - \'.github/agent-review.toml\'\n      - \'.github/workflows/review-caller-contract.yaml\'\n      - \'scripts/check_agent_review_workflow.py\'\n  push:\n    branches: [main]\n    paths:\n      - \'.github/workflows/agent-review.yaml\'\n      - \'.github/agent-review.toml\'\n      - \'.github/workflows/review-caller-contract.yaml\'\n      - \'scripts/check_agent_review_workflow.py\'\n\npermissions:\n  contents: read\n\njobs:\n  contract:\n    runs-on: ubuntu-latest\n    timeout-minutes: 5\n    steps:\n      - name: Check out the caller validator\n        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7\n        with:\n          # Bootstrap tests run proposed code without secrets. Target validation\n          # always runs the default-branch copy, independently of proposed code.\n          repository: ${{ github.event_name == \'pull_request\' && github.event.pull_request.head.repo.full_name || github.repository }}\n          ref: ${{ github.event_name == \'pull_request\' && github.event.pull_request.head.sha || github.sha }}\n          allow-unsafe-pr-checkout: true\n          path: trusted-validator\n          persist-credentials: false\n          sparse-checkout: scripts/check_agent_review_workflow.py\n          sparse-checkout-cone-mode: false\n      - name: Check out proposed policy as data\n        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7\n        with:\n          repository: ${{ github.event.pull_request.head.repo.full_name || github.repository }}\n          ref: ${{ github.event.pull_request.head.sha || github.sha }}\n          allow-unsafe-pr-checkout: true\n          path: proposed\n          persist-credentials: false\n          sparse-checkout: |\n            .github/workflows/agent-review.yaml\n            .github/agent-review.toml\n            .github/workflows/review-caller-contract.yaml\n          sparse-checkout-cone-mode: false\n      - name: Check approved source and checking workflow before loading shared code\n        id: policy\n        run: python3 -I trusted-validator/scripts/check_agent_review_workflow.py --root proposed --output "$GITHUB_OUTPUT"\n      - name: Check out the approved immutable shared validator\n        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7\n        with:\n          repository: pipelab-org/agent-review\n          ref: ${{ steps.policy.outputs.reviewer_sha }}\n          path: trusted-reviewer\n          persist-credentials: false\n          sparse-checkout: scripts/agent_review_contract.py\n          sparse-checkout-cone-mode: false\n      - name: Validate caller and profile with approved shared code\n        env:\n          REVIEW_SOURCE_SHA: ${{ steps.policy.outputs.reviewer_sha }}\n        run: |\n          python3 -I - <<\'PYCODE\'\n          import os\n          import pathlib\n          import runpy\n\n          contract = runpy.run_path("trusted-reviewer/scripts/agent_review_contract.py")\n          root = pathlib.Path("proposed")\n          contract["validate_caller"](\n              root / ".github/workflows/agent-review.yaml", os.environ["REVIEW_SOURCE_SHA"],\n          )\n          contract["load_profile"](root / ".github/agent-review.toml")\n          print("Review caller and profile contract passed")\n          PYCODE\n',)
 
@@ -49,16 +50,17 @@ def read_workflow(path):
 def validate_policy(root):
     root = pathlib.Path(root)
     caller = read_workflow(root / ".github/workflows/agent-review.yaml")
-    pins = re.findall(
-        r"^    uses: pipelab-org/agent-review/\.github/workflows/agent-review-reusable\.yaml@([0-9a-f]{40}) # main$",
-        caller, re.MULTILINE,
-    )
-    if len(set(pins)) != 1 or pins[0] not in APPROVED_REVIEWER_SHAS:
+    # Collect calls before validating their suffix so a missing comment
+    # cannot hide a different revision from the agreement check.
+    calls = {line for line in caller.splitlines() if re.match(r"\s*uses\s*:", line)}
+    prefix = "    uses: pipelab-org/agent-review/.github/workflows/agent-review-reusable.yaml@"
+    approved = {f"{prefix}{sha} # main": sha for sha in APPROVED_REVIEWER_SHAS}
+    if len(calls) != 1 or not calls.issubset(approved):
         raise ValueError("approve the immutable reviewer source on main before migrating")
     contract = read_workflow(root / ".github/workflows/review-caller-contract.yaml")
     if contract not in EXPECTED_CONTRACTS:
         raise ValueError("proposed checking workflow differs from its trusted definition")
-    return pins[0]
+    return approved[calls.pop()]
 
 
 def main():
