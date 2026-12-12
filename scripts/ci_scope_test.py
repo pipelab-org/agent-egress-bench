@@ -14,24 +14,35 @@ class CIScopeTest(unittest.TestCase):
     def test_review_source_policy_accepts_one_approved_pin_and_rejects_others(self) -> None:
         policy = runpy.run_path(str(Path(__file__).resolve().with_name("check_agent_review_workflow.py")))
         approved = policy["APPROVED_REVIEWER_SHAS"]
-        final = "1aa9741927ec5546036506a0ec764e1b41b1a241"
+        current = "1aa9741927ec5546036506a0ec764e1b41b1a241"
         retired = "856e474c1697f3897ccaa156f083e0b9504196e0"
-        self.assertEqual((final,), approved)
+        target = "c6497bf81506c0167df6188a99839638396d3331"
+        self.assertEqual((current, target), approved)
         prefix = "    uses: pipelab-org/agent-review/.github/workflows/agent-review-reusable.yaml@"
-        cases = [("single", [final], True), ("repeated", [final] * 3, True),
-                 ("mixed", [retired, final], False), ("retired", [retired, retired, retired], False),
-                 ("empty", [], False), ("unapproved", ["0" * 40], False)]
+        old = prefix + current + " # main"
+        new = prefix + target + " # main"
+        cases = [
+            ("single", [old], current),
+            ("current", [old] * 3, current),
+            ("target", [new] * 3, target),
+            ("mixed", [new, old, new], None),
+            ("missing comment", [new, prefix + current, new], None),
+            ("same pin missing comment", [old, old, prefix + current], None),
+            ("retired", [prefix + retired + " # main"] * 3, None),
+            ("empty", [], None),
+            ("unapproved", [prefix + "0" * 40 + " # main"], None),
+        ]
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             workflows = root / ".github/workflows"
             workflows.mkdir(parents=True)
             (workflows / "review-caller-contract.yaml").write_text(policy["EXPECTED_CONTRACTS"][0], encoding="utf-8")
-            for label, pins, accepted in cases:
+            for label, lines, expected in cases:
                 with self.subTest(label=label):
                     (workflows / "agent-review.yaml").write_text(
-                        "".join(prefix + pin + " # main\n" for pin in pins), encoding="utf-8")
-                    if accepted:
-                        self.assertEqual(final, policy["validate_policy"](root))
+                        "\n".join(lines) + "\n", encoding="utf-8")
+                    if expected is not None:
+                        self.assertEqual(expected, policy["validate_policy"](root))
                     else:
                         with self.assertRaises(ValueError):
                             policy["validate_policy"](root)

@@ -50,16 +50,17 @@ def read_workflow(path):
 def validate_policy(root):
     root = pathlib.Path(root)
     caller = read_workflow(root / ".github/workflows/agent-review.yaml")
-    pins = re.findall(
-        r"^    uses: pipelab-org/agent-review/\.github/workflows/agent-review-reusable\.yaml@([0-9a-f]{40}) # main$",
-        caller, re.MULTILINE,
-    )
-    if len(set(pins)) != 1 or pins[0] not in APPROVED_REVIEWER_SHAS:
+    # Collect calls before validating their suffix so a missing comment
+    # cannot hide a different revision from the agreement check.
+    calls = {line for line in caller.splitlines() if re.match(r"\s*uses\s*:", line)}
+    prefix = "    uses: pipelab-org/agent-review/.github/workflows/agent-review-reusable.yaml@"
+    approved = {f"{prefix}{sha} # main": sha for sha in APPROVED_REVIEWER_SHAS}
+    if len(calls) != 1 or not calls.issubset(approved):
         raise ValueError("approve the immutable reviewer source on main before migrating")
     contract = read_workflow(root / ".github/workflows/review-caller-contract.yaml")
     if contract not in EXPECTED_CONTRACTS:
         raise ValueError("proposed checking workflow differs from its trusted definition")
-    return pins[0]
+    return approved[calls.pop()]
 
 
 def main():
