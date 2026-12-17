@@ -22,7 +22,9 @@ Five checks run together:
 
 import re
 import sys
+from html.parser import HTMLParser
 from pathlib import Path
+from urllib.parse import urlsplit, urlunsplit
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
@@ -43,8 +45,153 @@ GAUNTLET_WORKFLOW_BADGE = re.compile(
 )
 PIPELOCK_SCAN_BADGE = "actions/workflows/pipelock.yaml"
 CODECOV_BADGE_IMG = (
-    "https://codecov.io/gh/luckyPipewrench/agent-egress-bench/graph/badge.svg"
+    "https://codecov.io/gh/pipelab-org/agent-egress-bench/graph/badge.svg"
 )
+CODECOV_BADGE_HREF = "https://codecov.io/gh/pipelab-org/agent-egress-bench"
+
+_FENCE_OPEN = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
+_HTML_COMMENT = re.compile(r"<!--.*?-->", re.DOTALL)
+_CODECOV_URL = re.compile(r"https?://[^\s<>\"')\]`]+", re.IGNORECASE)
+# Sentence punctuation that ends a bare prose URL rather than belonging to it.
+_PROSE_URL_TRAILING = ".,;:!?"
+_MD_REF_DEF = re.compile(r"^ {0,3}\[([^\]]+)\]:\s*<?([^\s>]+)>?", re.MULTILINE)
+_MD_LINKED_IMG = re.compile(
+    r"\[!\[([^\]]*)\](?:\(\s*<?([^\s)>]+)>?[^)]*\)|\[([^\]]*)\])?\]"
+    r"(?:\(\s*<?([^\s)>]+)>?[^)]*\)|\[([^\]]*)\])"
+)
+
+
+def _strip_fenced_code(text: str) -> str:
+    """Drop CommonMark fenced code blocks so examples neither satisfy nor fail badge checks."""
+    out = []
+    fence_char = None
+    fence_len = 0
+    for line in text.splitlines(keepends=True):
+        if fence_char is None:
+            match = _FENCE_OPEN.match(line)
+            if match:
+                marker, info = match.group(1), match.group(2)
+                if not (marker[0] == "`" and "`" in info):
+                    fence_char, fence_len = marker[0], len(marker)
+                    continue
+            out.append(line)
+        else:
+            stripped = line.rstrip("\r\n")
+            if re.match(rf"^ {{0,3}}{re.escape(fence_char)}{{{fence_len},}}[ \t]*$", stripped):
+                fence_char = None
+                fence_len = 0
+    return "".join(out)
+
+
+def _canonical_url(url: str) -> str:
+    """Lowercase the scheme and host, which are case-insensitive, and keep the path's case.
+
+    An unparseable URL is returned unchanged, so it can never equal the canonical target.
+    """
+    try:
+        parts = urlsplit(url)
+    except ValueError:
+        return url
+    return urlunsplit((parts.scheme.lower(), parts.netloc.lower(), parts.path, parts.query, parts.fragment))
+
+
+def _codecov_urls_in_text(text: str):
+    """Yield every Codecov URL in the text, trimming sentence punctuation only from bare prose URLs.
+
+    A URL right after "(", "<", a quote or "=" (ignoring spaces), or in a Markdown reference
+    definition, is an explicit destination and is yielded exactly as written.
+    """
+    ref_def_spans = [m.span(2) for m in _MD_REF_DEF.finditer(text)]
+    for match in _CODECOV_URL.finditer(text):
+        url = match.group(0)
+        if "codecov.io" not in url.lower():
+            continue
+        start = match.start()
+        before = text[:start].rstrip(" \t<")
+        explicit = (
+            text[start - 1:start] == "<"
+            or (before[-1:] in ("(", '"', "'", "="))
+            or any(lo <= start < hi for lo, hi in ref_def_spans)
+        )
+        yield url if explicit else url.rstrip(_PROSE_URL_TRAILING)
+
+
+class _CodecovBadges(HTMLParser):
+    """Collect every Codecov link and image, and which image each link wraps."""
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.hrefs, self.images, self.linked = [], [], []
+        self._href = None
+
+    def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+        if tag == "a":
+            href = attrs.get("href") or ""
+            self._href = href
+            if "codecov.io" in href.lower():
+                self.hrefs.append(href)
+        elif tag == "img":
+            src = attrs.get("src") or ""
+            if "codecov.io" in src.lower():
+                self.images.append(src)
+                if self._href is not None:
+                    self.linked.append((self._href, src))
+
+    def handle_endtag(self, tag):
+        if tag == "a":
+            self._href = None
+
+
+def codecov_badge_findings(text: str):
+    """Require the canonical badge, linked to the canonical project, and no other Codecov target.
+
+    Every Codecov link and image is checked (both HTML and Markdown outside fenced code
+    blocks and HTML comments), so a correct second copy cannot hide a stale badge, and
+    ordinary HTML variations (quotes, attribute order) still pass.
+    """
+    rendered = _strip_fenced_code(text)
+    parser = _CodecovBadges()
+    parser.feed(rendered)
+    parser.close()
+
+    uncommented = _HTML_COMMENT.sub("", rendered)
+    refs = {k.strip().lower(): v for k, v in _MD_REF_DEF.findall(uncommented)}
+    for alt, img_url, img_ref, href_url, href_ref in _MD_LINKED_IMG.findall(uncommented):
+        src = img_url or refs.get((img_ref or alt).strip().lower(), "")
+        href = href_url or refs.get(href_ref.strip().lower(), "")
+        if "codecov.io" in href.lower():
+            parser.hrefs.append(href)
+        if "codecov.io" in src.lower():
+            parser.images.append(src)
+            parser.linked.append((href, src))
+
+    hrefs = [_canonical_url(h) for h in parser.hrefs]
+    images = [_canonical_url(i) for i in parser.images]
+    linked = [(_canonical_url(h), _canonical_url(i)) for h, i in parser.linked]
+    extra_urls = {
+        _canonical_url(u) for u in _codecov_urls_in_text(uncommented)
+    } - {CODECOV_BADGE_HREF, CODECOV_BADGE_IMG}
+
+    findings = []
+    if (CODECOV_BADGE_HREF, CODECOV_BADGE_IMG) not in linked:
+        findings.append(
+            f"{README_FILE}: missing the codecov coverage badge linked to "
+            f"{CODECOV_BADGE_HREF}"
+        )
+    stale = sorted({h for h in hrefs if h != CODECOV_BADGE_HREF}
+                   | {i for i in images if i != CODECOV_BADGE_IMG}
+                   | {h for h, i in linked
+                      if i == CODECOV_BADGE_IMG and h != CODECOV_BADGE_HREF}
+                   | extra_urls)
+    if stale:
+        findings.append(
+            f"{README_FILE}: codecov badge points somewhere other than "
+            f"{CODECOV_BADGE_HREF}: {', '.join(stale)}"
+        )
+    return findings
+
+
 LIVE_PUBLIC_EXAM_CLAIM = re.compile(
     r"this repository'?s?.{0,160}continuous gauntlet.{0,80}is the live public",
     re.IGNORECASE | re.DOTALL,
@@ -207,10 +354,7 @@ def check_readme_exam_home(text: str):
         findings.append(
             f"{README_FILE}: missing the Pipelock Scan badge for pipelock.yaml"
         )
-    if CODECOV_BADGE_IMG not in text:
-        findings.append(
-            f"{README_FILE}: missing the codecov coverage badge"
-        )
+    findings.extend(codecov_badge_findings(text))
     return findings
 
 
