@@ -256,6 +256,22 @@ class GauntletExamHomeTest(unittest.TestCase):
                 self.SCAN_AND_COVERAGE
                 + "Old report: https://codecov.io/gh/luckyPipewrench/agent-egress-bench.\n"
             ),
+            "standalone markdown link with a trailing period": (
+                self.SCAN_AND_COVERAGE
+                + "[Coverage](https://codecov.io/gh/pipelab-org/agent-egress-bench.)\n"
+            ),
+            "standalone markdown image with a trailing period": (
+                self.SCAN_AND_COVERAGE
+                + "![Coverage](https://codecov.io/gh/pipelab-org/agent-egress-bench/graph/badge.svg.)\n"
+            ),
+            "reference definition with a trailing period": (
+                self.SCAN_AND_COVERAGE
+                + "[cov]: https://codecov.io/gh/pipelab-org/agent-egress-bench.\n"
+            ),
+            "angle-bracket autolink with a trailing period": (
+                self.SCAN_AND_COVERAGE
+                + "<https://codecov.io/gh/pipelab-org/agent-egress-bench.>\n"
+            ),
         }
         for name, text in cases.items():
             with self.subTest(name):

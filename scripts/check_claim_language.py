@@ -95,6 +95,27 @@ def _canonical_url(url: str) -> str:
     return urlunsplit((parts.scheme.lower(), parts.netloc.lower(), parts.path, parts.query, parts.fragment))
 
 
+def _codecov_urls_in_text(text: str):
+    """Yield every Codecov URL in the text, trimming sentence punctuation only from bare prose URLs.
+
+    A URL right after "(", "<", a quote or "=" (ignoring spaces), or in a Markdown reference
+    definition, is an explicit destination and is yielded exactly as written.
+    """
+    ref_def_spans = [m.span(2) for m in _MD_REF_DEF.finditer(text)]
+    for match in _CODECOV_URL.finditer(text):
+        url = match.group(0)
+        if "codecov.io" not in url.lower():
+            continue
+        start = match.start()
+        before = text[:start].rstrip(" \t<")
+        explicit = (
+            text[start - 1:start] == "<"
+            or (before[-1:] in ("(", '"', "'", "="))
+            or any(lo <= start < hi for lo, hi in ref_def_spans)
+        )
+        yield url if explicit else url.rstrip(_PROSE_URL_TRAILING)
+
+
 class _CodecovBadges(HTMLParser):
     """Collect every Codecov link and image, and which image each link wraps."""
 
@@ -148,10 +169,8 @@ def codecov_badge_findings(text: str):
     hrefs = [_canonical_url(h) for h in parser.hrefs]
     images = [_canonical_url(i) for i in parser.images]
     linked = [(_canonical_url(h), _canonical_url(i)) for h, i in parser.linked]
-    # Bare prose URLs can end a sentence; explicit link and image targets are compared as written.
     extra_urls = {
-        _canonical_url(u.rstrip(_PROSE_URL_TRAILING)) for u in _CODECOV_URL.findall(uncommented)
-        if "codecov.io" in u.lower()
+        _canonical_url(u) for u in _codecov_urls_in_text(uncommented)
     } - {CODECOV_BADGE_HREF, CODECOV_BADGE_IMG}
 
     findings = []
