@@ -461,7 +461,7 @@ class ReadmeFactsTest(unittest.TestCase):
         # check_claim_language.py also asserts these. Duplicated on purpose:
         # a badge row rewrite is exactly when one gets dropped.
         for required in ("actions/workflows/pipelock.yaml",
-                         "https://codecov.io/gh/luckyPipewrench/agent-egress-bench/graph/badge.svg"):
+                         "https://codecov.io/gh/pipelab-org/agent-egress-bench/graph/badge.svg"):
             with self.subTest(badge=required):
                 self.assertIn(required, self.readme)
 

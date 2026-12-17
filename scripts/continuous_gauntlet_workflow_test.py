@@ -659,7 +659,7 @@ class ContinuousGauntletWorkflowTest(unittest.TestCase):
         self.assertIn("AEB_GO", readme)
         self.assertIn("Make", readme)
         self.assertIn(
-            "git clone --branch main https://github.com/luckyPipewrench/agent-egress-bench.git",
+            "git clone --branch main https://github.com/pipelab-org/agent-egress-bench.git",
             readme,
         )
 

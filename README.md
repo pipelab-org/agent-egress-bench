@@ -6,7 +6,7 @@
   <a href="https://github.com/pipelab-org/agent-egress-bench/actions/workflows/validate.yaml"><img src="https://github.com/pipelab-org/agent-egress-bench/actions/workflows/validate.yaml/badge.svg" alt="Validate Cases"></a>
   <a href="https://github.com/pipelab-org/agent-egress-bench/actions/workflows/security.yaml"><img src="https://github.com/pipelab-org/agent-egress-bench/actions/workflows/security.yaml/badge.svg" alt="Security"></a>
   <a href="https://github.com/pipelab-org/agent-egress-bench/actions/workflows/pipelock.yaml"><img src="https://github.com/pipelab-org/agent-egress-bench/actions/workflows/pipelock.yaml/badge.svg" alt="Pipelock self-scan"></a>
-  <a href="https://codecov.io/gh/luckyPipewrench/agent-egress-bench"><img src="https://codecov.io/gh/luckyPipewrench/agent-egress-bench/graph/badge.svg" alt="Coverage"></a>
+  <a href="https://codecov.io/gh/pipelab-org/agent-egress-bench"><img src="https://codecov.io/gh/pipelab-org/agent-egress-bench/graph/badge.svg" alt="Coverage"></a>
   <a href="https://scorecard.dev/viewer/?uri=github.com/pipelab-org/agent-egress-bench"><img src="https://api.scorecard.dev/projects/github.com/pipelab-org/agent-egress-bench/badge" alt="OpenSSF Scorecard"></a>
   <a href="https://go.dev/dl/"><img src="https://img.shields.io/badge/Go-1.26%2B-00e5a0?logo=go&logoColor=white&labelColor=0e0e11" alt="Go 1.26+"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache_2.0-00e5a0?labelColor=0e0e11" alt="License: Apache 2.0"></a>
@@ -61,7 +61,7 @@ Tools already sit in that path. What a buyer usually gets is each vendor's own e
 You need [Go 1.26 or newer](https://go.dev/dl/). A distribution `golang` package may install an older release, so run `go version` before building.
 
 ```bash
-git clone --branch main https://github.com/luckyPipewrench/agent-egress-bench.git
+git clone --branch main https://github.com/pipelab-org/agent-egress-bench.git
 cd agent-egress-bench
 
 cd validate && go build -o aeb-validate . && cd ..
@@ -96,7 +96,7 @@ The command downloads the pinned Pipelock release, verifies its digest and repor
 The [Action](action.yml) runs the benchmark in the OCI runner image and fails the job unless the summary reports `measurement_status: measured`. Pin it to a commit.
 
 ```yaml
-- uses: luckyPipewrench/agent-egress-bench@<commit-sha>
+- uses: pipelab-org/agent-egress-bench@<commit-sha>
   with:
     profile: bench/my-tool-profile.json
     adapter: proxy

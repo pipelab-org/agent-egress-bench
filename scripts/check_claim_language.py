@@ -43,7 +43,7 @@ GAUNTLET_WORKFLOW_BADGE = re.compile(
 )
 PIPELOCK_SCAN_BADGE = "actions/workflows/pipelock.yaml"
 CODECOV_BADGE_IMG = (
-    "https://codecov.io/gh/luckyPipewrench/agent-egress-bench/graph/badge.svg"
+    "https://codecov.io/gh/pipelab-org/agent-egress-bench/graph/badge.svg"
 )
 LIVE_PUBLIC_EXAM_CLAIM = re.compile(
     r"this repository'?s?.{0,160}continuous gauntlet.{0,80}is the live public",

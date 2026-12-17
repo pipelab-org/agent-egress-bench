@@ -139,8 +139,8 @@ class GauntletExamHomeTest(unittest.TestCase):
         '<a href="https://github.com/luckyPipewrench/agent-egress-bench/actions/workflows/pipelock.yaml">'
         '<img src="https://github.com/luckyPipewrench/agent-egress-bench/actions/workflows/pipelock.yaml/badge.svg" '
         'alt="Pipelock Scan"></a>\n'
-        '<a href="https://codecov.io/gh/luckyPipewrench/agent-egress-bench">'
-        '<img src="https://codecov.io/gh/luckyPipewrench/agent-egress-bench/graph/badge.svg" '
+        '<a href="https://codecov.io/gh/pipelab-org/agent-egress-bench">'
+        '<img src="https://codecov.io/gh/pipelab-org/agent-egress-bench/graph/badge.svg" '
         'alt="codecov"></a>\n'
     )
 
