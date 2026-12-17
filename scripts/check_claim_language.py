@@ -45,6 +45,13 @@ PIPELOCK_SCAN_BADGE = "actions/workflows/pipelock.yaml"
 CODECOV_BADGE_IMG = (
     "https://codecov.io/gh/pipelab-org/agent-egress-bench/graph/badge.svg"
 )
+CODECOV_BADGE_HREF = "https://codecov.io/gh/pipelab-org/agent-egress-bench"
+# The badge image and the page it opens are checked together, so a canonical
+# image inside a link to a stale coverage project is still reported.
+CODECOV_BADGE = re.compile(
+    r'<a\s+href="' + re.escape(CODECOV_BADGE_HREF) + r'"\s*>\s*'
+    r'<img\s+src="' + re.escape(CODECOV_BADGE_IMG) + r'"'
+)
 LIVE_PUBLIC_EXAM_CLAIM = re.compile(
     r"this repository'?s?.{0,160}continuous gauntlet.{0,80}is the live public",
     re.IGNORECASE | re.DOTALL,
@@ -207,9 +214,10 @@ def check_readme_exam_home(text: str):
         findings.append(
             f"{README_FILE}: missing the Pipelock Scan badge for pipelock.yaml"
         )
-    if CODECOV_BADGE_IMG not in text:
+    if not CODECOV_BADGE.search(text):
         findings.append(
-            f"{README_FILE}: missing the codecov coverage badge"
+            f"{README_FILE}: missing the codecov coverage badge linked to "
+            f"{CODECOV_BADGE_HREF}"
         )
     return findings
 

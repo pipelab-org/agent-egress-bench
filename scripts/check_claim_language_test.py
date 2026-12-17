@@ -160,6 +160,16 @@ class GauntletExamHomeTest(unittest.TestCase):
         findings = check.check_readme_exam_home(text)
         self.assertTrue(any("codecov" in finding for finding in findings))
 
+    def test_codecov_badge_link_must_open_the_canonical_project(self):
+        text = self.SCAN_AND_COVERAGE.replace(
+            '<a href="https://codecov.io/gh/pipelab-org/agent-egress-bench">',
+            '<a href="https://codecov.io/gh/luckyPipewrench/agent-egress-bench">',
+        )
+        self.assertNotEqual(text, self.SCAN_AND_COVERAGE)
+        findings = check.check_readme_exam_home(text)
+        self.assertEqual(len(findings), 1)
+        self.assertIn("https://codecov.io/gh/pipelab-org/agent-egress-bench", findings[0])
+
     def test_continuous_gauntlet_readme_badge_is_reported(self):
         text = (
             self.SCAN_AND_COVERAGE
