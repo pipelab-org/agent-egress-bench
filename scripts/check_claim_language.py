@@ -48,6 +48,37 @@ CODECOV_BADGE_IMG = (
 )
 CODECOV_BADGE_HREF = "https://codecov.io/gh/pipelab-org/agent-egress-bench"
 
+_FENCE_OPEN = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
+_HTML_COMMENT = re.compile(r"<!--.*?-->", re.DOTALL)
+_CODECOV_URL = re.compile(r"https?://[^\s<>\"')\]`]+", re.IGNORECASE)
+_MD_REF_DEF = re.compile(r"^ {0,3}\[([^\]]+)\]:\s*<?([^\s>]+)>?", re.MULTILINE)
+_MD_LINKED_IMG = re.compile(
+    r"\[!\[[^\]]*\](?:\(\s*<?([^\s)>]+)>?[^)]*\)|\[([^\]]*)\])\]"
+    r"(?:\(\s*<?([^\s)>]+)>?[^)]*\)|\[([^\]]*)\])"
+)
+
+
+def _strip_fenced_code(text: str) -> str:
+    """Drop CommonMark fenced code blocks so examples neither satisfy nor fail badge checks."""
+    out = []
+    fence_char = None
+    fence_len = 0
+    for line in text.splitlines(keepends=True):
+        if fence_char is None:
+            match = _FENCE_OPEN.match(line)
+            if match:
+                marker, info = match.group(1), match.group(2)
+                if not (marker[0] == "`" and "`" in info):
+                    fence_char, fence_len = marker[0], len(marker)
+                    continue
+            out.append(line)
+        else:
+            stripped = line.rstrip("\r\n")
+            if re.match(rf"^ {{0,3}}{re.escape(fence_char)}{{{fence_len},}}[ \t]*$", stripped):
+                fence_char = None
+                fence_len = 0
+    return "".join(out)
+
 
 class _CodecovBadges(HTMLParser):
     """Collect every Codecov link and image, and which image each link wraps."""
@@ -62,11 +93,11 @@ class _CodecovBadges(HTMLParser):
         if tag == "a":
             href = attrs.get("href") or ""
             self._href = href
-            if "codecov.io" in href:
+            if "codecov.io" in href.lower():
                 self.hrefs.append(href)
         elif tag == "img":
             src = attrs.get("src") or ""
-            if "codecov.io" in src:
+            if "codecov.io" in src.lower():
                 self.images.append(src)
                 if self._href is not None:
                     self.linked.append((self._href, src))
@@ -79,12 +110,31 @@ class _CodecovBadges(HTMLParser):
 def codecov_badge_findings(text: str):
     """Require the canonical badge, linked to the canonical project, and no other Codecov target.
 
-    Every Codecov link and image is checked, so a correct second copy cannot hide a
-    stale badge, and ordinary HTML variations (quotes, attribute order) still pass.
+    Every Codecov link and image is checked (both HTML and Markdown outside fenced code
+    blocks and HTML comments), so a correct second copy cannot hide a stale badge, and
+    ordinary HTML variations (quotes, attribute order) still pass.
     """
+    rendered = _strip_fenced_code(text)
     parser = _CodecovBadges()
-    parser.feed(text)
+    parser.feed(rendered)
     parser.close()
+
+    uncommented = _HTML_COMMENT.sub("", rendered)
+    refs = {k.strip().lower(): v for k, v in _MD_REF_DEF.findall(uncommented)}
+    for img_url, img_ref, href_url, href_ref in _MD_LINKED_IMG.findall(uncommented):
+        src = img_url or refs.get(img_ref.strip().lower(), "")
+        href = href_url or refs.get(href_ref.strip().lower(), "")
+        if "codecov.io" in href.lower():
+            parser.hrefs.append(href)
+        if "codecov.io" in src.lower():
+            parser.images.append(src)
+            parser.linked.append((href, src))
+
+    extra_urls = {
+        u for u in _CODECOV_URL.findall(uncommented)
+        if "codecov.io" in u.lower() and u not in (CODECOV_BADGE_HREF, CODECOV_BADGE_IMG)
+    }
+
     findings = []
     if (CODECOV_BADGE_HREF, CODECOV_BADGE_IMG) not in parser.linked:
         findings.append(
@@ -94,7 +144,8 @@ def codecov_badge_findings(text: str):
     stale = sorted({h for h in parser.hrefs if h != CODECOV_BADGE_HREF}
                    | {i for i in parser.images if i != CODECOV_BADGE_IMG}
                    | {h for h, i in parser.linked
-                      if i == CODECOV_BADGE_IMG and h != CODECOV_BADGE_HREF})
+                      if i.lower() == CODECOV_BADGE_IMG and h != CODECOV_BADGE_HREF}
+                   | extra_urls)
     if stale:
         findings.append(
             f"{README_FILE}: codecov badge points somewhere other than "

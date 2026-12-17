@@ -210,6 +210,90 @@ class GauntletExamHomeTest(unittest.TestCase):
         text = self.SCAN_AND_COVERAGE.replace(self.CANONICAL_LINK, self.CANONICAL_LINK + "</a>")
         self.assertTrue(any("missing the codecov" in f for f in check.check_readme_exam_home(text)))
 
+    def test_uppercase_codecov_host_is_reported(self):
+        cases = {
+            "stale uppercase badge": (
+                self.SCAN_AND_COVERAGE
+                + '<a href="https://CODECOV.IO/gh/luckyPipewrench/agent-egress-bench">'
+                + '<img src="https://CODECOV.IO/gh/luckyPipewrench/agent-egress-bench/graph/badge.svg"></a>\n'
+            ),
+            "mixed-case canonical image in foreign link": (
+                self.SCAN_AND_COVERAGE
+                + '<a href="https://example.org">'
+                + '<img src="https://Codecov.io/gh/pipelab-org/agent-egress-bench/graph/badge.svg"></a>\n'
+            ),
+        }
+        for name, text in cases.items():
+            with self.subTest(name):
+                findings = check.check_readme_exam_home(text)
+                self.assertEqual(len(findings), 1)
+                self.assertIn("points somewhere other than", findings[0])
+
+    def test_markdown_syntax_stale_or_foreign_codecov_badges_are_reported(self):
+        cases = {
+            "inline markdown stale badge": (
+                self.SCAN_AND_COVERAGE
+                + "[![Coverage](https://codecov.io/gh/luckyPipewrench/agent-egress-bench/graph/badge.svg)]"
+                + "(https://codecov.io/gh/luckyPipewrench/agent-egress-bench)\n"
+            ),
+            "inline markdown foreign link on canonical image": (
+                self.SCAN_AND_COVERAGE
+                + "[![Coverage](https://codecov.io/gh/pipelab-org/agent-egress-bench/graph/badge.svg)]"
+                + "(https://example.org)\n"
+            ),
+            "reference-style foreign link on canonical image": (
+                self.SCAN_AND_COVERAGE
+                + "[![Coverage][cov-img]][cov-link]\n"
+                + "[cov-img]: https://codecov.io/gh/pipelab-org/agent-egress-bench/graph/badge.svg\n"
+                + "[cov-link]: https://example.org\n"
+            ),
+            "reference-style stale definition": (
+                self.SCAN_AND_COVERAGE
+                + "[cov]: https://codecov.io/gh/luckyPipewrench/agent-egress-bench\n"
+            ),
+        }
+        for name, text in cases.items():
+            with self.subTest(name):
+                findings = check.check_readme_exam_home(text)
+                self.assertEqual(len(findings), 1)
+                self.assertIn("points somewhere other than", findings[0])
+
+    def test_fenced_code_block_cannot_satisfy_or_falsely_fail_badge_check(self):
+        only_fenced = (
+            '<a href="https://github.com/luckyPipewrench/agent-egress-bench/actions/workflows/pipelock.yaml">'
+            '<img src="https://github.com/luckyPipewrench/agent-egress-bench/actions/workflows/pipelock.yaml/badge.svg" '
+            'alt="Pipelock Scan"></a>\n'
+            "```html\n"
+            + self.CANONICAL_LINK + self.CANONICAL_IMG + 'alt="codecov"></a>\n'
+            + "```\n"
+        )
+        findings = check.check_readme_exam_home(only_fenced)
+        self.assertTrue(any("missing the codecov" in f for f in findings))
+
+        example_in_fence = (
+            self.SCAN_AND_COVERAGE
+            + "```html\n"
+            + '<a href="https://codecov.io/gh/luckyPipewrench/agent-egress-bench">old</a>\n'
+            + "```\n"
+        )
+        self.assertEqual(check.check_readme_exam_home(example_in_fence), [])
+
+    def test_html_comment_cannot_satisfy_or_falsely_fail_badge_check(self):
+        only_commented = (
+            '<a href="https://github.com/luckyPipewrench/agent-egress-bench/actions/workflows/pipelock.yaml">'
+            '<img src="https://github.com/luckyPipewrench/agent-egress-bench/actions/workflows/pipelock.yaml/badge.svg" '
+            'alt="Pipelock Scan"></a>\n'
+            "<!-- " + self.CANONICAL_LINK + self.CANONICAL_IMG + 'alt="codecov"></a> -->\n'
+        )
+        findings = check.check_readme_exam_home(only_commented)
+        self.assertTrue(any("missing the codecov" in f for f in findings))
+
+        stale_commented = (
+            self.SCAN_AND_COVERAGE
+            + '<!-- <a href="https://codecov.io/gh/luckyPipewrench/agent-egress-bench">old</a> -->\n'
+        )
+        self.assertEqual(check.check_readme_exam_home(stale_commented), [])
+
     def test_continuous_gauntlet_readme_badge_is_reported(self):
         text = (
             self.SCAN_AND_COVERAGE
