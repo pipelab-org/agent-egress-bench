@@ -74,7 +74,7 @@ func restrictFilesystem(writable string, readable []string) error {
 	}
 	writeAccess := writeAccessForABI(abi)
 	access := writeAccess | readAccess()
-	ruleset := unix.LandlockRulesetAttr{Access_fs: access}
+	ruleset := unix.LandlockRulesetAttr{Handled_access_fs: access}
 	rulesetFD, _, errno := unix.RawSyscall6(
 		unix.SYS_LANDLOCK_CREATE_RULESET,
 		uintptr(unsafe.Pointer(&ruleset)),
