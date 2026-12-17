@@ -258,6 +258,17 @@ class GauntletExamHomeTest(unittest.TestCase):
                 self.assertEqual(len(findings), 1)
                 self.assertIn("points somewhere other than", findings[0])
 
+    def test_image_reference_can_use_its_alt_text_as_label(self):
+        image = "https://codecov.io/gh/pipelab-org/agent-egress-bench/graph/badge.svg"
+        project = "https://codecov.io/gh/pipelab-org/agent-egress-bench"
+        for reference in ("![Coverage][]", "![Coverage]"):
+            with self.subTest(reference=reference):
+                badge = f"[{reference}]({project})\n\n[Coverage]: {image}\n"
+                self.assertEqual(check.codecov_badge_findings(badge), [])
+                foreign = badge.replace(f"]({project})", "](https://example.org)")
+                findings = check.codecov_badge_findings(self.SCAN_AND_COVERAGE + foreign)
+                self.assertTrue(any("https://example.org" in finding for finding in findings))
+
     def test_fenced_code_block_cannot_satisfy_or_falsely_fail_badge_check(self):
         only_fenced = (
             '<a href="https://github.com/luckyPipewrench/agent-egress-bench/actions/workflows/pipelock.yaml">'

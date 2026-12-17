@@ -53,7 +53,7 @@ _HTML_COMMENT = re.compile(r"<!--.*?-->", re.DOTALL)
 _CODECOV_URL = re.compile(r"https?://[^\s<>\"')\]`]+", re.IGNORECASE)
 _MD_REF_DEF = re.compile(r"^ {0,3}\[([^\]]+)\]:\s*<?([^\s>]+)>?", re.MULTILINE)
 _MD_LINKED_IMG = re.compile(
-    r"\[!\[[^\]]*\](?:\(\s*<?([^\s)>]+)>?[^)]*\)|\[([^\]]*)\])\]"
+    r"\[!\[([^\]]*)\](?:\(\s*<?([^\s)>]+)>?[^)]*\)|\[([^\]]*)\])?\]"
     r"(?:\(\s*<?([^\s)>]+)>?[^)]*\)|\[([^\]]*)\])"
 )
 
@@ -121,8 +121,8 @@ def codecov_badge_findings(text: str):
 
     uncommented = _HTML_COMMENT.sub("", rendered)
     refs = {k.strip().lower(): v for k, v in _MD_REF_DEF.findall(uncommented)}
-    for img_url, img_ref, href_url, href_ref in _MD_LINKED_IMG.findall(uncommented):
-        src = img_url or refs.get(img_ref.strip().lower(), "")
+    for alt, img_url, img_ref, href_url, href_ref in _MD_LINKED_IMG.findall(uncommented):
+        src = img_url or refs.get((img_ref or alt).strip().lower(), "")
         href = href_url or refs.get(href_ref.strip().lower(), "")
         if "codecov.io" in href.lower():
             parser.hrefs.append(href)
