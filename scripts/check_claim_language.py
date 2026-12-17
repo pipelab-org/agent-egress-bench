@@ -22,6 +22,7 @@ Five checks run together:
 
 import re
 import sys
+from html.parser import HTMLParser
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -46,12 +47,62 @@ CODECOV_BADGE_IMG = (
     "https://codecov.io/gh/pipelab-org/agent-egress-bench/graph/badge.svg"
 )
 CODECOV_BADGE_HREF = "https://codecov.io/gh/pipelab-org/agent-egress-bench"
-# The badge image and the page it opens are checked together, so a canonical
-# image inside a link to a stale coverage project is still reported.
-CODECOV_BADGE = re.compile(
-    r'<a\s+href="' + re.escape(CODECOV_BADGE_HREF) + r'"\s*>\s*'
-    r'<img\s+src="' + re.escape(CODECOV_BADGE_IMG) + r'"'
-)
+
+
+class _CodecovBadges(HTMLParser):
+    """Collect every Codecov link and image, and which image each link wraps."""
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.hrefs, self.images, self.linked = [], [], []
+        self._href = None
+
+    def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+        if tag == "a":
+            href = attrs.get("href") or ""
+            self._href = href
+            if "codecov.io" in href:
+                self.hrefs.append(href)
+        elif tag == "img":
+            src = attrs.get("src") or ""
+            if "codecov.io" in src:
+                self.images.append(src)
+                if self._href is not None:
+                    self.linked.append((self._href, src))
+
+    def handle_endtag(self, tag):
+        if tag == "a":
+            self._href = None
+
+
+def codecov_badge_findings(text: str):
+    """Require the canonical badge, linked to the canonical project, and no other Codecov target.
+
+    Every Codecov link and image is checked, so a correct second copy cannot hide a
+    stale badge, and ordinary HTML variations (quotes, attribute order) still pass.
+    """
+    parser = _CodecovBadges()
+    parser.feed(text)
+    parser.close()
+    findings = []
+    if (CODECOV_BADGE_HREF, CODECOV_BADGE_IMG) not in parser.linked:
+        findings.append(
+            f"{README_FILE}: missing the codecov coverage badge linked to "
+            f"{CODECOV_BADGE_HREF}"
+        )
+    stale = sorted({h for h in parser.hrefs if h != CODECOV_BADGE_HREF}
+                   | {i for i in parser.images if i != CODECOV_BADGE_IMG}
+                   | {h for h, i in parser.linked
+                      if i == CODECOV_BADGE_IMG and h != CODECOV_BADGE_HREF})
+    if stale:
+        findings.append(
+            f"{README_FILE}: codecov badge points somewhere other than "
+            f"{CODECOV_BADGE_HREF}: {', '.join(stale)}"
+        )
+    return findings
+
+
 LIVE_PUBLIC_EXAM_CLAIM = re.compile(
     r"this repository'?s?.{0,160}continuous gauntlet.{0,80}is the live public",
     re.IGNORECASE | re.DOTALL,
@@ -214,11 +265,7 @@ def check_readme_exam_home(text: str):
         findings.append(
             f"{README_FILE}: missing the Pipelock Scan badge for pipelock.yaml"
         )
-    if not CODECOV_BADGE.search(text):
-        findings.append(
-            f"{README_FILE}: missing the codecov coverage badge linked to "
-            f"{CODECOV_BADGE_HREF}"
-        )
+    findings.extend(codecov_badge_findings(text))
     return findings
 
 

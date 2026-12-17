@@ -167,8 +167,48 @@ class GauntletExamHomeTest(unittest.TestCase):
         )
         self.assertNotEqual(text, self.SCAN_AND_COVERAGE)
         findings = check.check_readme_exam_home(text)
+        self.assertEqual(len(findings), 2)
+        self.assertIn("missing the codecov coverage badge linked to", findings[0])
+        self.assertIn("https://codecov.io/gh/luckyPipewrench/agent-egress-bench", findings[1])
+
+    CANONICAL_LINK = '<a href="https://codecov.io/gh/pipelab-org/agent-egress-bench">'
+    CANONICAL_IMG = '<img src="https://codecov.io/gh/pipelab-org/agent-egress-bench/graph/badge.svg" '
+
+    def test_second_canonical_badge_cannot_hide_a_stale_destination(self):
+        stale = self.SCAN_AND_COVERAGE.replace(self.CANONICAL_LINK, '<a href="https://example.org">')
+        text = stale + self.CANONICAL_LINK + self.CANONICAL_IMG + 'alt="codecov"></a>\n'
+        findings = check.check_readme_exam_home(text)
         self.assertEqual(len(findings), 1)
-        self.assertIn("https://codecov.io/gh/pipelab-org/agent-egress-bench", findings[0])
+        self.assertIn("https://example.org", findings[0])
+
+    def test_stale_codecov_image_is_reported_next_to_a_canonical_badge(self):
+        text = (self.SCAN_AND_COVERAGE
+                + '<img src="https://codecov.io/gh/luckyPipewrench/agent-egress-bench/graph/badge.svg">\n')
+        findings = check.check_readme_exam_home(text)
+        self.assertEqual(len(findings), 1)
+        self.assertIn("luckyPipewrench", findings[0])
+
+    def test_harmless_badge_markup_variants_pass(self):
+        variants = {
+            "single quotes": self.SCAN_AND_COVERAGE.replace(
+                self.CANONICAL_LINK + self.CANONICAL_IMG,
+                "<a href='https://codecov.io/gh/pipelab-org/agent-egress-bench'>"
+                "<img src='https://codecov.io/gh/pipelab-org/agent-egress-bench/graph/badge.svg' "),
+            "attribute order": self.SCAN_AND_COVERAGE.replace(
+                self.CANONICAL_LINK + self.CANONICAL_IMG,
+                '<a title="Coverage" href="https://codecov.io/gh/pipelab-org/agent-egress-bench">'
+                '<img alt="codecov" src="https://codecov.io/gh/pipelab-org/agent-egress-bench/graph/badge.svg" '),
+            "line break": self.SCAN_AND_COVERAGE.replace(
+                self.CANONICAL_LINK, self.CANONICAL_LINK + "\n  "),
+        }
+        for name, text in variants.items():
+            with self.subTest(name):
+                self.assertNotEqual(text, self.SCAN_AND_COVERAGE)
+                self.assertEqual(check.check_readme_exam_home(text), [])
+
+    def test_anchor_closed_before_the_image_is_reported(self):
+        text = self.SCAN_AND_COVERAGE.replace(self.CANONICAL_LINK, self.CANONICAL_LINK + "</a>")
+        self.assertTrue(any("missing the codecov" in f for f in check.check_readme_exam_home(text)))
 
     def test_continuous_gauntlet_readme_badge_is_reported(self):
         text = (
