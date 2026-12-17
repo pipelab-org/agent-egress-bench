@@ -61,7 +61,7 @@ Tools already sit in that path. What a buyer usually gets is each vendor's own e
 You need [Go 1.26 or newer](https://go.dev/dl/). A distribution `golang` package may install an older release, so run `go version` before building.
 
 ```bash
-git clone --branch main https://github.com/pipelab-org/agent-egress-bench.git
+git clone --branch main https://github.com/luckyPipewrench/agent-egress-bench.git
 cd agent-egress-bench
 
 cd validate && go build -o aeb-validate . && cd ..

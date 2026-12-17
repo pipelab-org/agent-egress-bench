@@ -658,8 +658,16 @@ class ContinuousGauntletWorkflowTest(unittest.TestCase):
         self.assertIn("--go", readme)
         self.assertIn("AEB_GO", readme)
         self.assertIn("Make", readme)
+        # The gauntlet script refuses any origin other than its canonical corpus
+        # repository, so the documented clone must use that same repository.
+        corpus = re.search(
+            r'^corpus_repository="([^"]+)"$',
+            (REPO_ROOT / "scripts" / "run-pipelock-gauntlet.sh").read_text(encoding="utf-8"),
+            re.MULTILINE,
+        )
+        self.assertIsNotNone(corpus, "run-pipelock-gauntlet.sh must declare corpus_repository")
         self.assertIn(
-            "git clone --branch main https://github.com/pipelab-org/agent-egress-bench.git",
+            f"git clone --branch main https://github.com/{corpus.group(1)}.git",
             readme,
         )
 
