@@ -229,6 +229,39 @@ class GauntletExamHomeTest(unittest.TestCase):
                 self.assertEqual(len(findings), 1)
                 self.assertIn("points somewhere other than", findings[0])
 
+    def test_host_case_and_sentence_punctuation_do_not_fail_a_canonical_badge(self):
+        cases = {
+            "uppercase scheme and host on the canonical badge": self.SCAN_AND_COVERAGE.replace(
+                self.CANONICAL_LINK + self.CANONICAL_IMG,
+                '<a href="HTTPS://CODECOV.IO/gh/pipelab-org/agent-egress-bench">'
+                '<img src="https://Codecov.IO/gh/pipelab-org/agent-egress-bench/graph/badge.svg" '),
+            "prose URL ending a sentence": (
+                self.SCAN_AND_COVERAGE
+                + "Coverage: https://codecov.io/gh/pipelab-org/agent-egress-bench.\n"
+                + "Badge image https://codecov.io/gh/pipelab-org/agent-egress-bench/graph/badge.svg, as shown.\n"
+            ),
+        }
+        for name, text in cases.items():
+            with self.subTest(name):
+                self.assertNotEqual(text, self.SCAN_AND_COVERAGE)
+                self.assertEqual(check.check_readme_exam_home(text), [])
+
+    def test_path_case_and_punctuated_explicit_targets_still_fail(self):
+        cases = {
+            "different path case": self.SCAN_AND_COVERAGE.replace(
+                self.CANONICAL_LINK, '<a href="https://codecov.io/gh/PipeLab-Org/agent-egress-bench">'),
+            "explicit href with a trailing period": self.SCAN_AND_COVERAGE.replace(
+                self.CANONICAL_LINK, '<a href="https://codecov.io/gh/pipelab-org/agent-egress-bench.">'),
+            "stale prose URL ending a sentence": (
+                self.SCAN_AND_COVERAGE
+                + "Old report: https://codecov.io/gh/luckyPipewrench/agent-egress-bench.\n"
+            ),
+        }
+        for name, text in cases.items():
+            with self.subTest(name):
+                findings = check.check_readme_exam_home(text)
+                self.assertTrue(any("points somewhere other than" in f for f in findings), findings)
+
     def test_markdown_syntax_stale_or_foreign_codecov_badges_are_reported(self):
         cases = {
             "inline markdown stale badge": (

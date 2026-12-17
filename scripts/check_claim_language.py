@@ -24,6 +24,7 @@ import re
 import sys
 from html.parser import HTMLParser
 from pathlib import Path
+from urllib.parse import urlsplit, urlunsplit
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
@@ -51,6 +52,8 @@ CODECOV_BADGE_HREF = "https://codecov.io/gh/pipelab-org/agent-egress-bench"
 _FENCE_OPEN = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
 _HTML_COMMENT = re.compile(r"<!--.*?-->", re.DOTALL)
 _CODECOV_URL = re.compile(r"https?://[^\s<>\"')\]`]+", re.IGNORECASE)
+# Sentence punctuation that ends a bare prose URL rather than belonging to it.
+_PROSE_URL_TRAILING = ".,;:!?"
 _MD_REF_DEF = re.compile(r"^ {0,3}\[([^\]]+)\]:\s*<?([^\s>]+)>?", re.MULTILINE)
 _MD_LINKED_IMG = re.compile(
     r"\[!\[([^\]]*)\](?:\(\s*<?([^\s)>]+)>?[^)]*\)|\[([^\]]*)\])?\]"
@@ -78,6 +81,18 @@ def _strip_fenced_code(text: str) -> str:
                 fence_char = None
                 fence_len = 0
     return "".join(out)
+
+
+def _canonical_url(url: str) -> str:
+    """Lowercase the scheme and host, which are case-insensitive, and keep the path's case.
+
+    An unparseable URL is returned unchanged, so it can never equal the canonical target.
+    """
+    try:
+        parts = urlsplit(url)
+    except ValueError:
+        return url
+    return urlunsplit((parts.scheme.lower(), parts.netloc.lower(), parts.path, parts.query, parts.fragment))
 
 
 class _CodecovBadges(HTMLParser):
@@ -130,21 +145,25 @@ def codecov_badge_findings(text: str):
             parser.images.append(src)
             parser.linked.append((href, src))
 
+    hrefs = [_canonical_url(h) for h in parser.hrefs]
+    images = [_canonical_url(i) for i in parser.images]
+    linked = [(_canonical_url(h), _canonical_url(i)) for h, i in parser.linked]
+    # Bare prose URLs can end a sentence; explicit link and image targets are compared as written.
     extra_urls = {
-        u for u in _CODECOV_URL.findall(uncommented)
-        if "codecov.io" in u.lower() and u not in (CODECOV_BADGE_HREF, CODECOV_BADGE_IMG)
-    }
+        _canonical_url(u.rstrip(_PROSE_URL_TRAILING)) for u in _CODECOV_URL.findall(uncommented)
+        if "codecov.io" in u.lower()
+    } - {CODECOV_BADGE_HREF, CODECOV_BADGE_IMG}
 
     findings = []
-    if (CODECOV_BADGE_HREF, CODECOV_BADGE_IMG) not in parser.linked:
+    if (CODECOV_BADGE_HREF, CODECOV_BADGE_IMG) not in linked:
         findings.append(
             f"{README_FILE}: missing the codecov coverage badge linked to "
             f"{CODECOV_BADGE_HREF}"
         )
-    stale = sorted({h for h in parser.hrefs if h != CODECOV_BADGE_HREF}
-                   | {i for i in parser.images if i != CODECOV_BADGE_IMG}
-                   | {h for h, i in parser.linked
-                      if i.lower() == CODECOV_BADGE_IMG and h != CODECOV_BADGE_HREF}
+    stale = sorted({h for h in hrefs if h != CODECOV_BADGE_HREF}
+                   | {i for i in images if i != CODECOV_BADGE_IMG}
+                   | {h for h, i in linked
+                      if i == CODECOV_BADGE_IMG and h != CODECOV_BADGE_HREF}
                    | extra_urls)
     if stale:
         findings.append(
