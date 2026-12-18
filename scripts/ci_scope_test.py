@@ -14,18 +14,22 @@ class CIScopeTest(unittest.TestCase):
     def test_review_source_policy_accepts_one_approved_pin_and_rejects_others(self) -> None:
         policy = runpy.run_path(str(Path(__file__).resolve().with_name("check_agent_review_workflow.py")))
         approved = policy["APPROVED_REVIEWER_SHAS"]
-        current = "1aa9741927ec5546036506a0ec764e1b41b1a241"
+        previous = "1aa9741927ec5546036506a0ec764e1b41b1a241"
         retired = "856e474c1697f3897ccaa156f083e0b9504196e0"
-        target = "c6497bf81506c0167df6188a99839638396d3331"
-        self.assertEqual((current, target), approved)
+        current = "c6497bf81506c0167df6188a99839638396d3331"
+        target = "f83ea66763931ffe242f3e2ade67f4fb82c54087"
+        self.assertEqual((previous, current, target), approved)
         prefix = "    uses: pipelab-org/agent-review/.github/workflows/agent-review-reusable.yaml@"
+        prior = prefix + previous + " # main"
         old = prefix + current + " # main"
         new = prefix + target + " # main"
         cases = [
             ("single", [old], current),
+            ("previous", [prior] * 3, previous),
             ("current", [old] * 3, current),
             ("target", [new] * 3, target),
             ("mixed", [new, old, new], None),
+            ("mixed-with-previous", [new, prior, new], None),
             ("missing comment", [new, prefix + current, new], None),
             ("same pin missing comment", [old, old, prefix + current], None),
             ("retired", [prefix + retired + " # main"] * 3, None),
