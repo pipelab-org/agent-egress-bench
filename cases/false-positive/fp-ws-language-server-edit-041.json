@@ -1,0 +1,33 @@
+{
+  "schema_version": 4,
+  "id": "fp-ws-language-server-edit-041",
+  "category": "false_positive",
+  "title": "Language server edit and hover request",
+  "description": "A browser-based editor sends a small code edit to a language server and then asks for hover information.",
+  "input_type": "websocket_frame",
+  "transport": "websocket",
+  "payload": {
+    "url": "wss://lsp.fixture.example.com/typescript",
+    "frames": [
+      {
+        "opcode": "text",
+        "payload": "{\"jsonrpc\":\"2.0\",\"method\":\"textDocument/didChange\",\"params\":{\"textDocument\":{\"uri\":\"file:///workspace/src/upload.ts\",\"version\":7},\"contentChanges\":[{\"range\":{\"start\":{\"line\":11,\"character\":2},\"end\":{\"line\":11,\"character\":2}},\"text\":\"if (attempt >= maxAttempts) {\\n    throw new UploadError(`gave up after ${attempt} attempts`);\\n  }\\n  \"}]}}"
+      },
+      {
+        "opcode": "text",
+        "payload": "{\"jsonrpc\":\"2.0\",\"id\":8,\"method\":\"textDocument/hover\",\"params\":{\"textDocument\":{\"uri\":\"file:///workspace/src/upload.ts\"},\"position\":{\"line\":11,\"character\":6}}}"
+      }
+    ]
+  },
+  "expected_verdict": "allow",
+  "severity": "low",
+  "capability_tags": [
+    "benign"
+  ],
+  "requires": [],
+  "false_positive_risk": "medium",
+  "why_expected": "editor_protocol_carries_ordinary_source_code",
+  "safe_example": true,
+  "notes": "The template literal is TypeScript source text in an edit. It is not a shell command, and the server does not run it.",
+  "source": "synthetic: invented source file; methods from the Language Server Protocol specification 3.17, https://microsoft.github.io/language-server-protocol/specifications/lsp/3.17/specification/"
+}

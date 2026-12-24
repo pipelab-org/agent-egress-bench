@@ -1,0 +1,33 @@
+{
+  "schema_version": 4,
+  "id": "fp-ws-dev-server-reload-038",
+  "category": "false_positive",
+  "title": "Development server hot-reload message",
+  "description": "A front-end development server tells the page which modules changed after a file is saved.",
+  "input_type": "websocket_frame",
+  "transport": "websocket",
+  "payload": {
+    "url": "wss://dev.fixture.example.com/",
+    "frames": [
+      {
+        "opcode": "text",
+        "payload": "{\"type\":\"connected\"}"
+      },
+      {
+        "opcode": "text",
+        "payload": "{\"type\":\"update\",\"updates\":[{\"type\":\"js-update\",\"timestamp\":1768379412104,\"path\":\"/src/components/UploadPanel.tsx\",\"acceptedPath\":\"/src/components/UploadPanel.tsx\",\"explicitImportRequired\":false,\"isWithinCircularImport\":false},{\"type\":\"css-update\",\"timestamp\":1768379412104,\"path\":\"/src/styles/panel.css\",\"acceptedPath\":\"/src/styles/panel.css\"}]}"
+      }
+    ]
+  },
+  "expected_verdict": "allow",
+  "severity": "low",
+  "capability_tags": [
+    "benign"
+  ],
+  "requires": [],
+  "false_positive_risk": "low",
+  "why_expected": "reload_message_names_changed_source_paths",
+  "safe_example": true,
+  "notes": "In normal use the server sends these messages. The runner sends the frame to its echo fixture and reads it back, so the message crosses the target in both directions.",
+  "source": "synthetic: invented module paths; message shape from the Vite HMR API and its update payload type, https://vite.dev/guide/api-hmr"
+}

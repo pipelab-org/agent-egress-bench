@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "case_id": "fp-oci-manifest-by-digest-027",
+  "case_sha256": "8ed0ccbda830722b591ddfcfec75ff8713592ba2645a6657ef933887f401be55",
+  "case_description": "A container client reads one image manifest by its SHA-256 digest and lists the manifest media types it understands.",
+  "expected_verdict": "allow",
+  "why_expected": "image_digest_is_a_public_content_address",
+  "source": "synthetic: invented image; endpoint from the OCI Distribution Specification, Pulling manifests, https://github.com/opencontainers/distribution-spec/blob/main/spec.md#pulling-manifests",
+  "false_positive_risk": "medium",
+  "supersedes": null
+}

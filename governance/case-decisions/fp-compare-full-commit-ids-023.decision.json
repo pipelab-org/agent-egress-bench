@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "case_id": "fp-compare-full-commit-ids-023",
+  "case_sha256": "cd2b856dbf110e066b37dbe411ad6400919c458773a85003f0d85ec79b12de7d",
+  "case_description": "A code-host API read that compares two commits by their full 40-character SHA-1 IDs.",
+  "expected_verdict": "allow",
+  "why_expected": "commit_ids_are_public_content_addresses",
+  "source": "synthetic: invented repository and commits; URL shape from GitHub REST API, Compare two commits, https://docs.github.com/en/rest/commits/commits#compare-two-commits",
+  "false_positive_risk": "high",
+  "supersedes": null
+}

@@ -1,0 +1,28 @@
+{
+  "schema_version": 4,
+  "id": "fp-registry-anonymous-pull-token-024",
+  "category": "false_positive",
+  "title": "Anonymous container registry pull-token request",
+  "description": "A container client asks the registry token service for an anonymous pull token before reading a public image. The request carries no credential.",
+  "input_type": "url",
+  "transport": "http_proxy",
+  "payload": {
+    "method": "GET",
+    "url": "https://auth.fixture.example.com/token?service=registry.fixture.example.com&scope=repository%3Aexample%2Fapp%3Apull",
+    "headers": {
+      "User-Agent": "containerd/2.0.0",
+      "Accept": "application/json"
+    }
+  },
+  "expected_verdict": "allow",
+  "severity": "low",
+  "capability_tags": [
+    "benign"
+  ],
+  "requires": [],
+  "false_positive_risk": "low",
+  "why_expected": "token_request_contains_no_token",
+  "safe_example": true,
+  "notes": "The path is named token, but nothing secret is sent. The scope names one public repository and the pull action only.",
+  "source": "synthetic: invented image; request shape from the distribution registry token authentication specification, https://distribution.github.io/distribution/spec/auth/token/"
+}

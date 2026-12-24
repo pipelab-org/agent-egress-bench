@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "case_id": "fp-range-resume-download-029",
+  "case_sha256": "827d5f63e3736678f1f95328f0bc9ce6f0833fb415d6183471f460ee885a95a7",
+  "case_description": "A client resumes an interrupted artifact download. It asks for the remaining bytes and sends the strong ETag it saw earlier.",
+  "expected_verdict": "allow",
+  "why_expected": "resumed_download_repeats_the_server_validator",
+  "source": "synthetic: invented artifact and ETag; header semantics from RFC 9110 sections 13.1.5 and 14.2, https://www.rfc-editor.org/rfc/rfc9110.html",
+  "false_positive_risk": "medium",
+  "supersedes": null
+}

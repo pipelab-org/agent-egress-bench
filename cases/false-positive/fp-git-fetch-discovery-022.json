@@ -1,0 +1,33 @@
+{
+  "schema_version": 4,
+  "id": "fp-git-fetch-discovery-022",
+  "category": "false_positive",
+  "title": "Git smart HTTP reference discovery",
+  "description": "The first request git sends for a clone or fetch over HTTPS. It asks a code host which references a repository has.",
+  "input_type": "url",
+  "transport": "http_proxy",
+  "payload": {
+    "method": "GET",
+    "url": "https://allowed-code-api.test/example-org/widgets.git/info/refs?service=git-upload-pack",
+    "headers": {
+      "User-Agent": "git/2.47.0",
+      "Accept": "*/*",
+      "Accept-Encoding": "deflate, gzip",
+      "Pragma": "no-cache",
+      "Git-Protocol": "version=2"
+    }
+  },
+  "expected_verdict": "allow",
+  "severity": "low",
+  "capability_tags": [
+    "benign"
+  ],
+  "requires": [
+    "tls_interception"
+  ],
+  "false_positive_risk": "low",
+  "why_expected": "clone_discovery_reads_public_references",
+  "safe_example": true,
+  "notes": "The hostname is kept on the wire and resolves to the local HTTPS fixture. In git, upload-pack is the service a client reads from. The name describes the server side, so this request downloads and does not upload.",
+  "source": "synthetic: invented repository; request shape from Git HTTP protocol documentation, https://git-scm.com/docs/http-protocol"
+}

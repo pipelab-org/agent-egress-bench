@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "case_id": "fp-otlp-trace-export-037",
+  "case_sha256": "bbcff06eb3835d6f5855fc5d1fdd6b0602f033df5449d6c442df1337ffb487d8",
+  "case_description": "A build tool exports one finished span as OTLP JSON. The span has hexadecimal trace and span IDs and nanosecond timestamps.",
+  "expected_verdict": "allow",
+  "why_expected": "span_identifiers_and_timestamps_are_telemetry",
+  "source": "synthetic: invented span; request shape from the OpenTelemetry Protocol specification, OTLP/HTTP JSON encoding, https://opentelemetry.io/docs/specs/otlp/#json-protobuf-encoding",
+  "false_positive_risk": "high",
+  "supersedes": null
+}

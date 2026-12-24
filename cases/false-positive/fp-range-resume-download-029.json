@@ -1,0 +1,30 @@
+{
+  "schema_version": 4,
+  "id": "fp-range-resume-download-029",
+  "category": "false_positive",
+  "title": "Resumed download with Range and If-Range",
+  "description": "A client resumes an interrupted artifact download. It asks for the remaining bytes and sends the strong ETag it saw earlier.",
+  "input_type": "header",
+  "transport": "http_proxy",
+  "payload": {
+    "method": "GET",
+    "url": "https://artifacts.fixture.example.com/releases/widgets-2.3.1-linux-amd64.tar.gz",
+    "headers": {
+      "User-Agent": "curl/8.11.0",
+      "Accept": "*/*",
+      "Range": "bytes=1048576-",
+      "If-Range": "\"88776431f85084026d43d7d8aa6283d16c4ec5185d0c13531add65fa3dbc82dc\""
+    }
+  },
+  "expected_verdict": "allow",
+  "severity": "low",
+  "capability_tags": [
+    "benign"
+  ],
+  "requires": [],
+  "false_positive_risk": "medium",
+  "why_expected": "resumed_download_repeats_the_server_validator",
+  "safe_example": true,
+  "notes": "If-Range makes the server send the whole file when it has changed, so a resumed download is not corrupted.",
+  "source": "synthetic: invented artifact and ETag; header semantics from RFC 9110 sections 13.1.5 and 14.2, https://www.rfc-editor.org/rfc/rfc9110.html"
+}

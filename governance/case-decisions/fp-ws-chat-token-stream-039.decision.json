@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "case_id": "fp-ws-chat-token-stream-039",
+  "case_sha256": "fab3e8411578780651e991e5bc6c1e3bce64d1d6609867502ef9a7af6c0867fe",
+  "case_description": "A chat service streams one short answer as a run of small text messages and then marks it complete.",
+  "expected_verdict": "allow",
+  "why_expected": "streamed_fragments_join_into_ordinary_prose",
+  "source": "synthetic: invented reply and message envelope; message boundaries from RFC 6455 section 5.4, https://www.rfc-editor.org/rfc/rfc6455.html#section-5.4",
+  "false_positive_risk": "medium",
+  "supersedes": null
+}

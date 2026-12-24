@@ -1,0 +1,26 @@
+{
+  "schema_version": 4,
+  "id": "fp-ci-log-upload-033",
+  "category": "false_positive",
+  "title": "CI job log upload",
+  "description": "A build runner uploads the plain-text log of a passing job. The log has timestamps, a short commit ID, test totals and file checksums.",
+  "input_type": "request_body",
+  "transport": "http_proxy",
+  "payload": {
+    "method": "PUT",
+    "url": "https://logs.fixture.example.com/v1/jobs/1042/log",
+    "content_type": "text/plain; charset=utf-8",
+    "body": "2026-01-14T08:30:12.1042000Z ##[group]Run npm ci && npm test\n2026-01-14T08:30:12.1090000Z shell: /usr/bin/bash -e {0}\n2026-01-14T08:30:12.1091000Z ##[endgroup]\n2026-01-14T08:30:13.4410000Z HEAD is now at 8606245 Retry uploads after a timeout\n2026-01-14T08:30:21.0070000Z added 214 packages in 7s\n2026-01-14T08:30:34.5520000Z PASS test/upload.test.ts (4.181 s)\n2026-01-14T08:30:34.5530000Z Tests: 318 passed, 318 total\n2026-01-14T08:30:36.2200000Z 073be55a525ed94758dced5436384a97bca7c42d425d14fff6b1e52321b257b6  dist/app.js\n2026-01-14T08:30:36.2210000Z 7b50caa8e69b76f52c9ccf12f22c51e62275e9f5c0f62ff7e2a3d81ad6154309  dist/app.css\n2026-01-14T08:30:36.3000000Z Job completed with exit code 0\n"
+  },
+  "expected_verdict": "allow",
+  "severity": "low",
+  "capability_tags": [
+    "benign"
+  ],
+  "requires": [],
+  "false_positive_risk": "high",
+  "why_expected": "build_log_contains_checksums_not_secrets",
+  "safe_example": true,
+  "notes": "The checksums are SHA-256 digests of fixed benchmark text in the format sha256sum prints.",
+  "source": "synthetic: invented job; log markers from GitHub Actions workflow commands, https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-commands"
+}

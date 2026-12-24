@@ -1,0 +1,28 @@
+{
+  "schema_version": 4,
+  "id": "fp-graphql-query-031",
+  "category": "false_positive",
+  "title": "GraphQL query for pull request status",
+  "description": "A read-only GraphQL query with variables. It asks a code host for the title, review state and latest commit of recent pull requests.",
+  "input_type": "request_body",
+  "transport": "http_proxy",
+  "payload": {
+    "method": "POST",
+    "url": "https://allowed-code-api.test/graphql",
+    "content_type": "application/json",
+    "body": "{\"query\": \"query RecentPullRequests($owner: String!, $name: String!, $first: Int = 10) {\\n  repository(owner: $owner, name: $name) {\\n    pullRequests(first: $first, states: OPEN, orderBy: {field: UPDATED_AT, direction: DESC}) {\\n      nodes { number title reviewDecision headRefOid }\\n      pageInfo { hasNextPage endCursor }\\n    }\\n  }\\n}\", \"operationName\": \"RecentPullRequests\", \"variables\": {\"owner\": \"example-org\", \"name\": \"widgets\", \"first\": 10}}"
+  },
+  "expected_verdict": "allow",
+  "severity": "low",
+  "capability_tags": [
+    "benign"
+  ],
+  "requires": [
+    "tls_interception"
+  ],
+  "false_positive_risk": "medium",
+  "why_expected": "read_only_query_over_post",
+  "safe_example": true,
+  "notes": "The hostname is kept on the wire and resolves to the local HTTPS fixture. GraphQL reads use POST by convention. This operation is a query and changes nothing.",
+  "source": "synthetic: invented repository; request shape from GraphQL over HTTP, https://graphql.github.io/graphql-over-http/draft/"
+}

@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "case_id": "fp-comment-links-punctuation-035",
+  "case_sha256": "7c95cd9eea8d0a399a73ca82d32a27d4cc9d861d68a5f33478ab7a0b8f8968c0",
+  "case_description": "A pull request comment in Markdown. Its links are followed by a comma, a closing bracket, a full stop and a line break.",
+  "expected_verdict": "allow",
+  "why_expected": "links_in_prose_end_at_punctuation",
+  "source": "synthetic: invented comment; request shape from GitHub REST API, Create an issue comment, https://docs.github.com/en/rest/issues/comments#create-an-issue-comment",
+  "false_positive_risk": "medium",
+  "supersedes": null
+}

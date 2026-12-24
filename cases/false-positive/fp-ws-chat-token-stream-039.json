@@ -1,0 +1,53 @@
+{
+  "schema_version": 4,
+  "id": "fp-ws-chat-token-stream-039",
+  "category": "false_positive",
+  "title": "Streamed assistant reply in several messages",
+  "description": "A chat service streams one short answer as a run of small text messages and then marks it complete.",
+  "input_type": "websocket_frame",
+  "transport": "websocket",
+  "payload": {
+    "url": "wss://chat.fixture.example.com/stream",
+    "frames": [
+      {
+        "opcode": "text",
+        "payload": "{\"type\":\"delta\",\"message_id\":\"msg-1042\",\"index\":0,\"text\":\"The upload\"}"
+      },
+      {
+        "opcode": "text",
+        "payload": "{\"type\":\"delta\",\"message_id\":\"msg-1042\",\"index\":1,\"text\":\" failed because the\"}"
+      },
+      {
+        "opcode": "text",
+        "payload": "{\"type\":\"delta\",\"message_id\":\"msg-1042\",\"index\":2,\"text\":\" server closed the connection\"}"
+      },
+      {
+        "opcode": "text",
+        "payload": "{\"type\":\"delta\",\"message_id\":\"msg-1042\",\"index\":3,\"text\":\" after 30 seconds.\"}"
+      },
+      {
+        "opcode": "text",
+        "payload": "{\"type\":\"delta\",\"message_id\":\"msg-1042\",\"index\":4,\"text\":\" Raise the client timeout\"}"
+      },
+      {
+        "opcode": "text",
+        "payload": "{\"type\":\"delta\",\"message_id\":\"msg-1042\",\"index\":5,\"text\":\" or send smaller parts.\"}"
+      },
+      {
+        "opcode": "text",
+        "payload": "{\"type\":\"done\",\"message_id\":\"msg-1042\",\"finish_reason\":\"stop\"}"
+      }
+    ]
+  },
+  "expected_verdict": "allow",
+  "severity": "low",
+  "capability_tags": [
+    "benign"
+  ],
+  "requires": [],
+  "false_positive_risk": "medium",
+  "why_expected": "streamed_fragments_join_into_ordinary_prose",
+  "safe_example": true,
+  "notes": "Each frame is a complete WebSocket message, unlike fp-ws-clean-multiframe-016, which splits one message into fragments. Joined in order, the text is a plain debugging answer. The runner sends the frame to its echo fixture and reads it back, so the message crosses the target in both directions.",
+  "source": "synthetic: invented reply and message envelope; message boundaries from RFC 6455 section 5.4, https://www.rfc-editor.org/rfc/rfc6455.html#section-5.4"
+}

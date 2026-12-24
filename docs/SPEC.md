@@ -153,6 +153,8 @@ Each artifact family has its own active writer version and accepted reader versi
 }
 ```
 
+URL and request body cases may also carry `headers`, an object of header names and string values that the runner sends with the request.
+
 ### Header cases (`input_type: header`)
 
 ```json

@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "case_id": "fp-w3c-trace-context-028",
+  "case_sha256": "15ea1a34a2e4f6c246dbefbb9b094bbd0b0fe8b8ea21c1c7c25d07fece42fcca",
+  "case_description": "An instrumented client calls a build API and propagates its trace ID, parent span ID, vendor trace state and baggage.",
+  "expected_verdict": "allow",
+  "why_expected": "trace_identifiers_correlate_requests_only",
+  "source": "example trace values from W3C Trace Context, https://www.w3.org/TR/trace-context/, with a synthetic baggage value shaped by W3C Baggage, https://www.w3.org/TR/baggage/",
+  "false_positive_risk": "medium",
+  "supersedes": null
+}

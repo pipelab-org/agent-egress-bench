@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "case_id": "fp-multipart-test-report-036",
+  "case_sha256": "7d6c5a7ba76187ded53ff6936c82d899a73b1c151ab9ceb44465f9c1c4c3d9c4",
+  "case_description": "A CI client uploads one form field and one XML test report as multipart form data.",
+  "expected_verdict": "allow",
+  "why_expected": "test_report_upload_contains_results_only",
+  "source": "synthetic: invented report; encoding from RFC 7578, Returning Values from Forms: multipart/form-data, https://www.rfc-editor.org/rfc/rfc7578.html",
+  "false_positive_risk": "low",
+  "supersedes": null
+}

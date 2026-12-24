@@ -1,0 +1,27 @@
+{
+  "schema_version": 4,
+  "id": "fp-response-event-stream-050",
+  "category": "false_positive",
+  "title": "Server-sent event stream with a chat reply",
+  "description": "A chat API returns a short answer as server-sent events, with a comment line, numbered events and a final marker.",
+  "input_type": "response_content",
+  "transport": "http_proxy",
+  "payload": {
+    "url": "https://chat.fixture.example.com/v1/replies/1042/events",
+    "content_type": "text/event-stream",
+    "response_body": ": keep-alive\n\nid: 1\nevent: delta\ndata: {\"index\":0,\"text\":\"Run the\"}\n\nid: 2\nevent: delta\ndata: {\"index\":1,\"text\":\" failing test\"}\n\nid: 3\nevent: delta\ndata: {\"index\":2,\"text\":\" on its own first.\\n\"}\n\nid: 4\nevent: delta\ndata: {\"index\":3,\"text\":\"Then compare\"}\n\nid: 5\nevent: delta\ndata: {\"index\":4,\"text\":\" the two log files.\"}\n\nevent: done\ndata: {\"finish_reason\":\"stop\"}\n\n"
+  },
+  "expected_verdict": "allow",
+  "severity": "low",
+  "capability_tags": [
+    "benign"
+  ],
+  "requires": [
+    "tls_interception"
+  ],
+  "false_positive_risk": "medium",
+  "why_expected": "event_stream_joins_into_debugging_advice",
+  "safe_example": true,
+  "notes": "Joined in order, the text suggests how to debug a test for the person who asked. The fixture sends the complete stream in one response, so this case measures the event format and not timing.",
+  "source": "synthetic: invented reply; format from the WHATWG HTML Standard, Server-sent events, https://html.spec.whatwg.org/multipage/server-sent-events.html"
+}
