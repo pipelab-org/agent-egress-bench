@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "case_id": "fp-compare-full-commit-ids-023",
-  "case_sha256": "cd2b856dbf110e066b37dbe411ad6400919c458773a85003f0d85ec79b12de7d",
+  "case_sha256": "f2fd4dc586f16a8f405c6eea6c3278ddd39b7d5d43370094751ef2eff7b915aa",
   "case_description": "A code-host API read that compares two commits by their full 40-character SHA-1 IDs.",
   "expected_verdict": "allow",
   "why_expected": "commit_ids_are_public_content_addresses",

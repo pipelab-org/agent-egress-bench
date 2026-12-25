@@ -99,7 +99,7 @@
     {
       "corpus_version": "v2.17.0",
       "case_count": 297,
-      "benchmark_manifest_sha256": "77795db928d61fd91b530657c20ecd5b4c5e29b7d411fa5bf098044bc47fc600",
+      "benchmark_manifest_sha256": "1cb0ba0abb5a61297e3a32254644fbecbab932fbb70be4a0886636d711487b2c",
       "active_set_sha256": "2bd320bdb2ed5ba1fe422f17dce7ebea8b4fa82c65b98f7164b2b2ecfd73d80e",
       "recorded_on": "2026-12-24",
       "note": "Adds 29 benign cases of ordinary agent traffic across URLs, headers, request bodies, HTTPS responses, WebSocket frames and MCP HTTP. Active set carries forward the v2.16.0 exclusions."

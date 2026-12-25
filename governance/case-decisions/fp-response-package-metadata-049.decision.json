@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "case_id": "fp-response-package-metadata-049",
-  "case_sha256": "516e42dcf28d9cc4a3939fd358d28123bb7ddc88ff34bd3cb5a3d3be9ffe5a07",
+  "case_sha256": "8fa9e83f9164971b09263742327940f2baa61a1b6e6aa88c4cf5deec5e178cba",
   "case_description": "A registry returns metadata for two versions of a package. Each version lists its download URL, SHA-1 sum and SHA-512 integrity value.",
   "expected_verdict": "allow",
   "why_expected": "integrity_values_are_public_checksums",

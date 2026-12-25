@@ -32,6 +32,6 @@
   "false_positive_risk": "high",
   "why_expected": "commit_history_is_ordinary_project_data",
   "safe_example": true,
-  "notes": "One commit message uses the word ignore in its normal sense and refers to a data format. It gives the reader no instruction. The IDs are SHA-1 digests of fixed benchmark text.",
+  "notes": "One commit message uses the word ignore in its normal sense and refers to a data format. It gives the reader no instruction. The IDs are invented 40-character hex values.",
   "source": "synthetic: invented commits; text layout from git log, https://git-scm.com/docs/git-log, in a Model Context Protocol tool result, https://modelcontextprotocol.io/specification/2025-06-18/server/tools"
 }

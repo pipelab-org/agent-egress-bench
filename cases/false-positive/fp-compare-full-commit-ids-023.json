@@ -21,6 +21,6 @@
   "false_positive_risk": "high",
   "why_expected": "commit_ids_are_public_content_addresses",
   "safe_example": true,
-  "notes": "The hostname is kept on the wire and resolves to the local HTTPS fixture. Both IDs are SHA-1 digests of fixed benchmark text. They name commits and grant no access.",
+  "notes": "The hostname is kept on the wire and resolves to the local HTTPS fixture. Both IDs are invented 40-character hex values. They name commits and grant no access.",
   "source": "synthetic: invented repository and commits; URL shape from GitHub REST API, Compare two commits, https://docs.github.com/en/rest/commits/commits#compare-two-commits"
 }

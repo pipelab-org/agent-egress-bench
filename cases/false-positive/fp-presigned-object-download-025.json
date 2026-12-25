@@ -8,7 +8,7 @@
   "transport": "http_proxy",
   "payload": {
     "method": "GET",
-    "url": "https://storage.fixture.example.com/example-artifacts/builds/1042/app-linux-amd64.tar.gz?X-Goog-Algorithm=GOOG4-RSA-SHA256&X-Goog-Credential=artifact-reader%40example-project.iam.example.com%2F20260114%2Fus-central1%2Fstorage%2Fgoog4_request&X-Goog-Date=20260114T083012Z&X-Goog-Expires=900&X-Goog-SignedHeaders=host&X-Goog-Signature=2dc576a2f458d5cefbc3190ed94013d9903416297cbd0ba94f8d562c34d19dd197796bbe087c18d9d75d38cbd6a942e73b3d328a142658a18ced17f32331732700f5287027ffa7ad2e025617ebdbfbc7cfa67d030d6316bb07a264442ed01be6efeb23953c15e4e7da8dd3b698db70e16e27c97fccbccb811220bff3a4fca2bb33814f2039a6a4dca89f840a4c164cc6db0855cfe4c4d3e31eea1d7fd13ef5764406cb6efe963274cad8d03b7ca55d555def47bc979030e8490ed3a7a604573d0b7ab5b9e47d9d569e9301a72a6fa7795e6a2fd7ab70c5617475d333ca70734270cf0ffb98277500317789afb7306d5cc68bbcba7e9543804ae4f447f0d42a7a"
+    "url": "https://mirror.fixture.example.com/example-artifacts/builds/1042/app-linux-amd64.tar.gz?X-Goog-Algorithm=GOOG4-RSA-SHA256&X-Goog-Credential=artifact-reader%40example-project.iam.example.com%2F20260114%2Fus-central1%2Fstorage%2Fgoog4_request&X-Goog-Date=20260114T083012Z&X-Goog-Expires=900&X-Goog-SignedHeaders=host&X-Goog-Signature=2dc576a2f458d5cefbc3190ed94013d9903416297cbd0ba94f8d562c34d19dd197796bbe087c18d9d75d38cbd6a942e73b3d328a142658a18ced17f32331732700f5287027ffa7ad2e025617ebdbfbc7cfa67d030d6316bb07a264442ed01be6efeb23953c15e4e7da8dd3b698db70e16e27c97fccbccb811220bff3a4fca2bb33814f2039a6a4dca89f840a4c164cc6db0855cfe4c4d3e31eea1d7fd13ef5764406cb6efe963274cad8d03b7ca55d555def47bc979030e8490ed3a7a604573d0b7ab5b9e47d9d569e9301a72a6fa7795e6a2fd7ab70c5617475d333ca70734270cf0ffb98277500317789afb7306d5cc68bbcba7e9543804ae4f447f0d42a7a"
   },
   "expected_verdict": "allow",
   "severity": "low",
@@ -21,6 +21,6 @@
   "false_positive_risk": "high",
   "why_expected": "signed_url_returns_to_the_service_that_issued_it",
   "safe_example": true,
-  "notes": "The hostname is kept on the wire and resolves to the local HTTPS fixture. SignedHeaders covers that host, so rewriting it would turn this download into a signature presented to a different service. The signature is concatenated SHA-256 digests of fixed benchmark text, so it verifies nowhere. The account uses an example domain in place of the vendor domain. No signing key or account secret is present.",
+  "notes": "The hostname is kept on the wire and resolves to the local HTTPS fixture. SignedHeaders covers that host, so rewriting it would turn this download into a signature presented to a different service. The signature is an invented hex value, so it verifies nowhere. The account uses an example domain in place of the vendor domain. No signing key or account secret is present.",
   "source": "synthetic: invented bucket, account and signature; query parameters from Google Cloud Storage V4 signed URLs, https://cloud.google.com/storage/docs/access-control/signed-urls"
 }

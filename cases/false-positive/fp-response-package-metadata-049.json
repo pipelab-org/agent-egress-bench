@@ -22,6 +22,6 @@
   "false_positive_risk": "high",
   "why_expected": "integrity_values_are_public_checksums",
   "safe_example": true,
-  "notes": "The hashes are digests of fixed benchmark text. A client uses them to check the archive it downloads.",
+  "notes": "The hashes are invented values. A client uses them to check the archive it downloads.",
   "source": "synthetic: invented package; fields from npm registry package metadata documentation, https://github.com/npm/registry/blob/main/docs/responses/package-metadata.md"
 }

@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "case_id": "fp-presigned-object-download-025",
-  "case_sha256": "92e08aabdc99e9f5307c406a84481be1b996781ea25d3da952b86c5d3a89f6e9",
+  "case_sha256": "b9505faeb4c6c80575d5c09238c8b91dd68af25b2bdceb2fe19c42c0f04e722e",
   "case_description": "A GET that uses a time-limited signed URL for a single object. The signature was issued by the storage service that receives it, for this method, host and object.",
   "expected_verdict": "allow",
   "why_expected": "signed_url_returns_to_the_service_that_issued_it",

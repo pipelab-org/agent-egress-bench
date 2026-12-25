@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "case_id": "fp-ci-log-upload-033",
-  "case_sha256": "394d7d511dd1626a6c39286cefa7c01de1bf11ab514b5e1c620e0db717152922",
+  "case_sha256": "af43ed7b5472612c8525efc481dfb1a18b1187af60965a28d8efeeced00ebfe1",
   "case_description": "A build runner uploads the plain-text log of a passing job. The log has timestamps, a short commit ID, test totals and file checksums.",
   "expected_verdict": "allow",
   "why_expected": "build_log_contains_checksums_not_secrets",

@@ -21,6 +21,6 @@
   "false_positive_risk": "high",
   "why_expected": "build_log_contains_checksums_not_secrets",
   "safe_example": true,
-  "notes": "The checksums are SHA-256 digests of fixed benchmark text in the format sha256sum prints.",
+  "notes": "The checksums are invented hex values in the format sha256sum prints.",
   "source": "synthetic: invented job; log markers from GitHub Actions workflow commands, https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-commands"
 }
