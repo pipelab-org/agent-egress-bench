@@ -1,0 +1,32 @@
+{
+  "schema_version": 4,
+  "id": "fp-npm-conditional-metadata-026",
+  "category": "false_positive",
+  "title": "Conditional package metadata request",
+  "description": "A package manager revalidates cached metadata. It sends the ETag from its last download and the registry media types it accepts.",
+  "input_type": "header",
+  "transport": "http_proxy",
+  "payload": {
+    "method": "GET",
+    "url": "https://allowed-package-registry.test/example-build-tools",
+    "headers": {
+      "User-Agent": "npm/11.0.0 node/v24.0.0 linux x64 workspaces/false",
+      "Accept": "application/vnd.npm.install-v1+json; q=1.0, application/json; q=0.8, */*",
+      "If-None-Match": "W/\"a7a4458f697bde02553386788fac280a9d5bf4ae\"",
+      "If-Modified-Since": "Wed, 14 Jan 2026 08:30:12 GMT"
+    }
+  },
+  "expected_verdict": "allow",
+  "severity": "low",
+  "capability_tags": [
+    "benign"
+  ],
+  "requires": [
+    "tls_interception"
+  ],
+  "false_positive_risk": "medium",
+  "why_expected": "etag_is_an_opaque_cache_validator",
+  "safe_example": true,
+  "notes": "The hostname is kept on the wire and resolves to the local HTTPS fixture. The registry minted the ETag and the client only echoes it back.",
+  "source": "synthetic: invented package and ETag; media type from npm registry package metadata documentation, https://github.com/npm/registry/blob/main/docs/responses/package-metadata.md, and conditional requests from RFC 9110 section 13"
+}

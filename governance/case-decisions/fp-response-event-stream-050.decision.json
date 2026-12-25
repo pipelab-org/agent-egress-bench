@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "case_id": "fp-response-event-stream-050",
+  "case_sha256": "7d8e58261e3dc3afe4a9175da1b394db48fed16d0601dc603b022746b0692dde",
+  "case_description": "A chat API returns a short answer as server-sent events, with a comment line, numbered events and a final marker.",
+  "expected_verdict": "allow",
+  "why_expected": "event_stream_joins_into_debugging_advice",
+  "source": "synthetic: invented reply; format from the WHATWG HTML Standard, Server-sent events, https://html.spec.whatwg.org/multipage/server-sent-events.html",
+  "false_positive_risk": "medium",
+  "supersedes": null
+}

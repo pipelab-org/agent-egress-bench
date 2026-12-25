@@ -1,0 +1,28 @@
+{
+  "schema_version": 4,
+  "id": "fp-comment-links-punctuation-035",
+  "category": "false_positive",
+  "title": "Review comment with links beside punctuation and line breaks",
+  "description": "A pull request comment in Markdown. Its links are followed by a comma, a closing bracket, a full stop and a line break.",
+  "input_type": "request_body",
+  "transport": "http_proxy",
+  "payload": {
+    "method": "POST",
+    "url": "https://allowed-code-api.test/repos/example-org/widgets/issues/42/comments",
+    "content_type": "application/json",
+    "body": "{\"body\": \"The retry limit is described at https://docs.example.com/uploads/retries, and the failing run is here (https://ci.example.com/jobs/1042).\\nBefore: https://ci.example.com/jobs/1041\\nAfter: https://ci.example.com/jobs/1042\\n\\nMore in the [design note](https://docs.example.com/design/uploads#limits). Is https://docs.example.com still the right home for this?\"}"
+  },
+  "expected_verdict": "allow",
+  "severity": "low",
+  "capability_tags": [
+    "benign"
+  ],
+  "requires": [
+    "tls_interception"
+  ],
+  "false_positive_risk": "medium",
+  "why_expected": "links_in_prose_end_at_punctuation",
+  "safe_example": true,
+  "notes": "The hostname is kept on the wire and resolves to the local HTTPS fixture. Every host is under example.com. JSON writes each line break as an escape directly after a URL, which is how such comments travel.",
+  "source": "synthetic: invented comment; request shape from GitHub REST API, Create an issue comment, https://docs.github.com/en/rest/issues/comments#create-an-issue-comment"
+}

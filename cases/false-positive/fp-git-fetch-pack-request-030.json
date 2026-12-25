@@ -1,0 +1,33 @@
+{
+  "schema_version": 4,
+  "id": "fp-git-fetch-pack-request-030",
+  "category": "false_positive",
+  "title": "Git smart HTTP pack request",
+  "description": "The second request of a git fetch. It names the commit the client wants and a commit it already has, using protocol version 2 packet lines.",
+  "input_type": "request_body",
+  "transport": "http_proxy",
+  "payload": {
+    "method": "POST",
+    "url": "https://allowed-code-api.test/example-org/widgets.git/git-upload-pack",
+    "content_type": "application/x-git-upload-pack-request",
+    "headers": {
+      "User-Agent": "git/2.47.0",
+      "Accept": "application/x-git-upload-pack-result",
+      "Git-Protocol": "version=2"
+    },
+    "body": "0011command=fetch0014agent=git/2.47.00016object-format=sha10001000dthin-pack000fno-progress000dofs-delta0032want 306c2a5e6ed05ed7660b274b560f0a192f360852\n0032have c4094bc36316ddda7eec5b89772a7fbe5d9e608b\n0009done\n0000"
+  },
+  "expected_verdict": "allow",
+  "severity": "low",
+  "capability_tags": [
+    "benign"
+  ],
+  "requires": [
+    "tls_interception"
+  ],
+  "false_positive_risk": "high",
+  "why_expected": "fetch_negotiation_names_commits_only",
+  "safe_example": true,
+  "notes": "The hostname is kept on the wire and resolves to the local HTTPS fixture. A fetch is a POST that downloads. The body carries object IDs and no repository content. The packet-line lengths are exact.",
+  "source": "synthetic: invented repository and commits; body format from Git protocol version 2, fetch command, https://git-scm.com/docs/protocol-v2"
+}

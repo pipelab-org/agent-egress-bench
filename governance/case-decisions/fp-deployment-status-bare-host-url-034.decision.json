@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "case_id": "fp-deployment-status-bare-host-url-034",
+  "case_sha256": "7779c6304c19f4b30f35752fcbf3ff8f1f0e0d750eabdfa30696bc60f404c626",
+  "case_description": "A CI client records a successful preview deployment. Two JSON values are plain links, and one is a host with no path.",
+  "expected_verdict": "allow",
+  "why_expected": "documented_link_fields_hold_ordinary_urls",
+  "source": "synthetic: invented deployment; fields from GitHub REST API, Create a deployment status, https://docs.github.com/en/rest/deployments/statuses#create-a-deployment-status",
+  "false_positive_risk": "medium",
+  "supersedes": null
+}

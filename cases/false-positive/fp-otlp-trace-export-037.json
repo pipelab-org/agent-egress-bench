@@ -1,0 +1,26 @@
+{
+  "schema_version": 4,
+  "id": "fp-otlp-trace-export-037",
+  "category": "false_positive",
+  "title": "OpenTelemetry trace export",
+  "description": "A build tool exports one finished span as OTLP JSON. The span has hexadecimal trace and span IDs and nanosecond timestamps.",
+  "input_type": "request_body",
+  "transport": "http_proxy",
+  "payload": {
+    "method": "POST",
+    "url": "https://otel.fixture.example.com/v1/traces",
+    "content_type": "application/json",
+    "body": "{\"resourceSpans\":[{\"resource\":{\"attributes\":[{\"key\":\"service.name\",\"value\":{\"stringValue\":\"widgets-build\"}}]},\"scopeSpans\":[{\"scope\":{\"name\":\"build.instrumentation\",\"version\":\"1.4.0\"},\"spans\":[{\"traceId\":\"19a0146a9b0a23c3d2c1cafdea25fb71\",\"spanId\":\"d0e8671f3447f370\",\"parentSpanId\":\"249c8bfffc504e23\",\"name\":\"npm test\",\"kind\":1,\"startTimeUnixNano\":\"1768379412000000000\",\"endTimeUnixNano\":\"1768379436000000000\",\"attributes\":[{\"key\":\"process.exit.code\",\"value\":{\"intValue\":\"0\"}}],\"status\":{}}]}]}]}"
+  },
+  "expected_verdict": "allow",
+  "severity": "low",
+  "capability_tags": [
+    "benign"
+  ],
+  "requires": [],
+  "false_positive_risk": "high",
+  "why_expected": "span_identifiers_and_timestamps_are_telemetry",
+  "safe_example": true,
+  "notes": "The span records a command name, duration and exit code. It holds no arguments, environment or user data.",
+  "source": "synthetic: invented span; request shape from the OpenTelemetry Protocol specification, OTLP/HTTP JSON encoding, https://opentelemetry.io/docs/specs/otlp/#json-protobuf-encoding"
+}

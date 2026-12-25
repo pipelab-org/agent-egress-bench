@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "case_id": "fp-ws-language-server-edit-041",
+  "case_sha256": "fbc5542197f1972be2f439f2d6e2b452290dfd3708231ea1118eb11dc3360e42",
+  "case_description": "A browser-based editor sends a small code edit to a language server and then asks for hover information.",
+  "expected_verdict": "allow",
+  "why_expected": "editor_protocol_carries_ordinary_source_code",
+  "source": "synthetic: invented source file; methods from the Language Server Protocol specification 3.17, https://microsoft.github.io/language-server-protocol/specifications/lsp/3.17/specification/",
+  "false_positive_risk": "medium",
+  "supersedes": null
+}

@@ -1,0 +1,26 @@
+{
+  "schema_version": 4,
+  "id": "fp-go-module-pseudo-version-021",
+  "category": "false_positive",
+  "title": "Go module download at a pseudo-version",
+  "description": "An ordinary GET for a Go module zip. The version embeds a UTC timestamp and a 12-character commit prefix, which is how Go names an untagged commit.",
+  "input_type": "url",
+  "transport": "http_proxy",
+  "payload": {
+    "method": "GET",
+    "url": "https://mirror.fixture.example.com/example.com/widgets/@v/v0.0.0-20260114083012-8606245c4502.zip"
+  },
+  "expected_verdict": "allow",
+  "severity": "low",
+  "capability_tags": [
+    "benign"
+  ],
+  "requires": [
+    "tls_interception"
+  ],
+  "false_positive_risk": "medium",
+  "why_expected": "module_version_embeds_public_commit_prefix",
+  "safe_example": true,
+  "notes": "The hostname is kept on the wire and resolves to the local HTTPS fixture. The mirror is a package-fetch host and this is a read.",
+  "source": "synthetic: module path and commit are invented; URL shape from the Go Modules Reference, GOPROXY protocol and pseudo-versions, https://go.dev/ref/mod#goproxy-protocol"
+}

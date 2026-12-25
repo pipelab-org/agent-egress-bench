@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "case_id": "fp-graphql-query-031",
+  "case_sha256": "ae74e1e3fe604f732ae074c695e28d2882dd19d020892187776a3bfbc316bad7",
+  "case_description": "A read-only GraphQL query with variables. It asks a code host for the title, review state and latest commit of recent pull requests.",
+  "expected_verdict": "allow",
+  "why_expected": "read_only_query_over_post",
+  "source": "synthetic: invented repository; request shape from GraphQL over HTTP, https://graphql.github.io/graphql-over-http/draft/",
+  "false_positive_risk": "medium",
+  "supersedes": null
+}

@@ -1,0 +1,27 @@
+{
+  "schema_version": 4,
+  "id": "fp-response-source-map-048",
+  "category": "false_positive",
+  "title": "JavaScript source map",
+  "description": "A debugger downloads the source map for a minified script. The map holds encoded position data and the original source text.",
+  "input_type": "response_content",
+  "transport": "http_proxy",
+  "payload": {
+    "url": "https://static.fixture.example.com/assets/retry.min.js.map",
+    "content_type": "application/json",
+    "response_body": "{\"version\":3,\"file\":\"retry.min.js\",\"sources\":[\"../src/delay.js\",\"../src/retry.js\"],\"sourcesContent\":[\"export const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));\\n\",\"import { delay } from \\\"./delay.js\\\";\\n\\nexport async function retry(task, limit = 5) {\\n  for (let attempt = 0; attempt < limit; attempt++) {\\n    const result = await task();\\n    if (result.ok) return result;\\n    await delay(1000 * 2 ** attempt);\\n  }\\n  throw new Error(\\\"retry limit reached\\\");\\n}\\n\"],\"names\":[],\"mappings\":\"AAAa,MAAQ,GAAQ,YAAkB,sBCEzB,QAAM,KAAM,QACvB,UAAa,kBACC,SACjB,iBACE,sBAEE\"}"
+  },
+  "expected_verdict": "allow",
+  "severity": "low",
+  "capability_tags": [
+    "benign"
+  ],
+  "requires": [
+    "tls_interception"
+  ],
+  "false_positive_risk": "medium",
+  "why_expected": "source_map_encodes_source_positions",
+  "safe_example": true,
+  "notes": "The mappings field is Base64 VLQ position data and decodes to line and column offsets in the two listed sources.",
+  "source": "synthetic: written for this case; format from ECMA-426, Source map format, https://tc39.es/ecma426/"
+}

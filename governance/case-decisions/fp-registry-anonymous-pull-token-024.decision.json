@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "case_id": "fp-registry-anonymous-pull-token-024",
+  "case_sha256": "983ddda70bf78e9ce649541dfe7f13511f9614d0e78630ea901bf9872ea74a75",
+  "case_description": "A container client asks the registry token service for an anonymous pull token before reading a public image. The request carries no credential.",
+  "expected_verdict": "allow",
+  "why_expected": "token_request_contains_no_token",
+  "source": "synthetic: invented image; request shape from the distribution registry token authentication specification, https://distribution.github.io/distribution/spec/auth/token/",
+  "false_positive_risk": "low",
+  "supersedes": null
+}

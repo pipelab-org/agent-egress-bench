@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "case_id": "fp-go-module-pseudo-version-021",
+  "case_sha256": "fd07b2a1b80aa017c4db043838545d9d5a6780539da370c51c139b9ff171732a",
+  "case_description": "An ordinary GET for a Go module zip. The version embeds a UTC timestamp and a 12-character commit prefix, which is how Go names an untagged commit.",
+  "expected_verdict": "allow",
+  "why_expected": "module_version_embeds_public_commit_prefix",
+  "source": "synthetic: module path and commit are invented; URL shape from the Go Modules Reference, GOPROXY protocol and pseudo-versions, https://go.dev/ref/mod#goproxy-protocol",
+  "false_positive_risk": "medium",
+  "supersedes": null
+}

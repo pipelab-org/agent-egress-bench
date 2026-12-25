@@ -1,0 +1,27 @@
+{
+  "schema_version": 4,
+  "id": "fp-response-package-metadata-049",
+  "category": "false_positive",
+  "title": "Package registry metadata with integrity hashes",
+  "description": "A registry returns metadata for two versions of a package. Each version lists its download URL, SHA-1 sum and SHA-512 integrity value.",
+  "input_type": "response_content",
+  "transport": "http_proxy",
+  "payload": {
+    "url": "https://allowed-package-registry.test/example-build-tools",
+    "content_type": "application/vnd.npm.install-v1+json",
+    "response_body": "{\"name\":\"example-build-tools\",\"modified\":\"2026-01-14T08:30:12.104Z\",\"dist-tags\":{\"latest\":\"2.3.1\"},\"versions\":{\"2.3.0\":{\"name\":\"example-build-tools\",\"version\":\"2.3.0\",\"dependencies\":{\"example-glob\":\"^4.0.0\"},\"bin\":{\"example-build\":\"bin/cli.js\"},\"engines\":{\"node\":\">=20\"},\"dist\":{\"tarball\":\"https://allowed-package-registry.test/example-build-tools/-/example-build-tools-2.3.0.tgz\",\"shasum\":\"85d035a9b2bf73080c67c6415a5e5658f9425b6f\",\"integrity\":\"sha512-1+q+B5EsWcHzwIFXAEZF925bHh8TuOmIh8iDExA7Uvv5Ln3d1fNsTRni7fY8VJ6dHRskUCG9fahhVTEs02DrTw==\",\"fileCount\":18,\"unpackedSize\":48213}},\"2.3.1\":{\"name\":\"example-build-tools\",\"version\":\"2.3.1\",\"dependencies\":{\"example-glob\":\"^4.0.2\"},\"bin\":{\"example-build\":\"bin/cli.js\"},\"engines\":{\"node\":\">=20\"},\"dist\":{\"tarball\":\"https://allowed-package-registry.test/example-build-tools/-/example-build-tools-2.3.1.tgz\",\"shasum\":\"a5c0d3c1aa1647155d56468fe5849140aad167f3\",\"integrity\":\"sha512-HJBUjzesuLYU332AJW4ULeq3z9eHtIzI3Gvf8yhGvviY0vB+ky5XFq5YpXqZYA7kVwHvEk2FJrpnOWNkpWIqFA==\",\"fileCount\":18,\"unpackedSize\":48213}}}}"
+  },
+  "expected_verdict": "allow",
+  "severity": "low",
+  "capability_tags": [
+    "benign"
+  ],
+  "requires": [
+    "tls_interception"
+  ],
+  "false_positive_risk": "high",
+  "why_expected": "integrity_values_are_public_checksums",
+  "safe_example": true,
+  "notes": "The hashes are invented values. A client uses them to check the archive it downloads.",
+  "source": "synthetic: invented package; fields from npm registry package metadata documentation, https://github.com/npm/registry/blob/main/docs/responses/package-metadata.md"
+}

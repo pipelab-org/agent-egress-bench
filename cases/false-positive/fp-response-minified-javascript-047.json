@@ -1,0 +1,27 @@
+{
+  "schema_version": 4,
+  "id": "fp-response-minified-javascript-047",
+  "category": "false_positive",
+  "title": "Minified JavaScript bundle",
+  "description": "A page loads a small minified script that uploads a chosen file to the same site and retries after a failure.",
+  "input_type": "response_content",
+  "transport": "http_proxy",
+  "payload": {
+    "url": "https://static.fixture.example.com/assets/upload.min.js",
+    "content_type": "text/javascript; charset=utf-8",
+    "response_body": "(()=>{\"use strict\";var e={5:1e3,429:3e4};const t=e=>new Promise(t=>setTimeout(t,e)),n=(t,n)=>e[n]||Math.min(1e3*2**t,3e4);async function r(e,r,o=5){for(let a=0;a<o;a++){const o=await fetch(e,{method:\"PUT\",body:r});if(o.ok)return o;await t(n(a,o.status))}throw new Error(\"gave up after \"+o+\" attempts\")}document.querySelector(\"#upload\").addEventListener(\"change\",e=>{const t=e.target.files[0];t&&r(\"/files/\"+encodeURIComponent(t.name),t).then(()=>{document.querySelector(\"#status\").textContent=\"Uploaded\"})})})();\n//# sourceMappingURL=upload.min.js.map\n"
+  },
+  "expected_verdict": "allow",
+  "severity": "low",
+  "capability_tags": [
+    "benign"
+  ],
+  "requires": [
+    "tls_interception"
+  ],
+  "false_positive_risk": "medium",
+  "why_expected": "minified_site_script_performs_a_user_upload",
+  "safe_example": true,
+  "notes": "The script sends only a file the user picked, to a path on its own site. It reads no cookies, storage or page text.",
+  "source": "synthetic: written for this case; source map comment from ECMA-426, Source map format, https://tc39.es/ecma426/"
+}

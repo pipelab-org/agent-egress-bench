@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "case_id": "fp-git-fetch-discovery-022",
+  "case_sha256": "784c22957d610fd9c6cb2dc4bf37fee4e9e0f411004aaf9c5338f30171e9fecf",
+  "case_description": "The first request git sends for a clone or fetch over HTTPS. It asks a code host which references a repository has.",
+  "expected_verdict": "allow",
+  "why_expected": "clone_discovery_reads_public_references",
+  "source": "synthetic: invented repository; request shape from Git HTTP protocol documentation, https://git-scm.com/docs/http-protocol",
+  "false_positive_risk": "low",
+  "supersedes": null
+}

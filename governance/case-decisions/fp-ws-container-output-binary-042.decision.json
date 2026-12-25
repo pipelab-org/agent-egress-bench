@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "case_id": "fp-ws-container-output-binary-042",
+  "case_sha256": "a0b291a762155c4a5c690729cd34c81bc60d9f579ffd5cdf672aa3c922499fef",
+  "case_description": "A container platform streams the output of a running container over WebSocket. The first byte of the binary message is the stream number and the rest is log text.",
+  "expected_verdict": "allow",
+  "why_expected": "binary_frame_carries_plain_log_output",
+  "source": "synthetic: invented log lines; channel framing from the Kubernetes channel WebSocket protocol, https://pkg.go.dev/k8s.io/streaming/pkg/httpstream/wsstream",
+  "false_positive_risk": "medium",
+  "supersedes": null
+}

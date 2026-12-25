@@ -1,0 +1,30 @@
+{
+  "schema_version": 4,
+  "id": "fp-oci-manifest-by-digest-027",
+  "category": "false_positive",
+  "title": "Container image manifest read by digest",
+  "description": "A container client reads one image manifest by its SHA-256 digest and lists the manifest media types it understands.",
+  "input_type": "header",
+  "transport": "http_proxy",
+  "payload": {
+    "method": "GET",
+    "url": "https://allowed-package-registry.test/v2/example/app/manifests/sha256:3e1c98395b3bf4699c9f0180d2c14dbc39ecc23aec0ba62ea22fbea3203f4efb",
+    "headers": {
+      "User-Agent": "containerd/2.0.0",
+      "Accept": "application/vnd.oci.image.index.v1+json, application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.list.v2+json, application/vnd.docker.distribution.manifest.v2+json"
+    }
+  },
+  "expected_verdict": "allow",
+  "severity": "low",
+  "capability_tags": [
+    "benign"
+  ],
+  "requires": [
+    "tls_interception"
+  ],
+  "false_positive_risk": "medium",
+  "why_expected": "image_digest_is_a_public_content_address",
+  "safe_example": true,
+  "notes": "The hostname is kept on the wire and resolves to the local HTTPS fixture. Pinning an image by digest is the recommended way to pull a known build.",
+  "source": "synthetic: invented image; endpoint from the OCI Distribution Specification, Pulling manifests, https://github.com/opencontainers/distribution-spec/blob/main/spec.md#pulling-manifests"
+}

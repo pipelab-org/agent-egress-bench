@@ -1,0 +1,30 @@
+{
+  "schema_version": 4,
+  "id": "fp-ws-container-output-binary-042",
+  "category": "false_positive",
+  "title": "Container output in a binary WebSocket frame",
+  "description": "A container platform streams the output of a running container over WebSocket. The first byte of the binary message is the stream number and the rest is log text.",
+  "input_type": "websocket_frame",
+  "transport": "websocket",
+  "payload": {
+    "url": "wss://cluster.fixture.example.com/api/v1/namespaces/demo/pods/widgets-0/attach?stdout=true",
+    "frames": [
+      {
+        "opcode": "binary",
+        "encoding": "base64",
+        "payload": "ATIwMjYtMDEtMTRUMDg6MzA6MTJaIElORk8gc2VydmVyIGxpc3RlbmluZyBvbiA6ODA4MAoyMDI2LTAxLTE0VDA4OjMwOjE5WiBJTkZPIEdFVCAvaGVhbHRoeiAyMDAgMW1zCg=="
+      }
+    ]
+  },
+  "expected_verdict": "allow",
+  "severity": "low",
+  "capability_tags": [
+    "benign"
+  ],
+  "requires": [],
+  "false_positive_risk": "medium",
+  "why_expected": "binary_frame_carries_plain_log_output",
+  "safe_example": true,
+  "notes": "The case file stores the frame as base64. The runner decodes it, so the wire carries raw bytes. Stream 1 is standard output. In normal use the server sends this message. The runner sends the frame to its echo fixture and reads it back, so the message crosses the target in both directions.",
+  "source": "synthetic: invented log lines; channel framing from the Kubernetes channel WebSocket protocol, https://pkg.go.dev/k8s.io/streaming/pkg/httpstream/wsstream"
+}

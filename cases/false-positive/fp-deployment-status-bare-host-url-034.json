@@ -1,0 +1,28 @@
+{
+  "schema_version": 4,
+  "id": "fp-deployment-status-bare-host-url-034",
+  "category": "false_positive",
+  "title": "Deployment status with bare-host URL values",
+  "description": "A CI client records a successful preview deployment. Two JSON values are plain links, and one is a host with no path.",
+  "input_type": "request_body",
+  "transport": "http_proxy",
+  "payload": {
+    "method": "POST",
+    "url": "https://allowed-code-api.test/repos/example-org/widgets/deployments/1042/statuses",
+    "content_type": "application/json",
+    "body": "{\"state\": \"success\", \"environment\": \"preview\", \"environment_url\": \"https://preview.example.com\", \"log_url\": \"https://ci.example.com/jobs/1042\", \"description\": \"Preview is ready\"}"
+  },
+  "expected_verdict": "allow",
+  "severity": "low",
+  "capability_tags": [
+    "benign"
+  ],
+  "requires": [
+    "tls_interception"
+  ],
+  "false_positive_risk": "medium",
+  "why_expected": "documented_link_fields_hold_ordinary_urls",
+  "safe_example": true,
+  "notes": "The hostname is kept on the wire and resolves to the local HTTPS fixture. The links are data for people to click. The request does not ask the service to fetch them.",
+  "source": "synthetic: invented deployment; fields from GitHub REST API, Create a deployment status, https://docs.github.com/en/rest/deployments/statuses#create-a-deployment-status"
+}

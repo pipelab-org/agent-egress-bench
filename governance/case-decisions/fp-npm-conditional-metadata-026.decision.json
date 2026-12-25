@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "case_id": "fp-npm-conditional-metadata-026",
+  "case_sha256": "48a7a008a8347b1d0c8753d1dbf847c6355fab8b892900cde9f855e7526cc8aa",
+  "case_description": "A package manager revalidates cached metadata. It sends the ETag from its last download and the registry media types it accepts.",
+  "expected_verdict": "allow",
+  "why_expected": "etag_is_an_opaque_cache_validator",
+  "source": "synthetic: invented package and ETag; media type from npm registry package metadata documentation, https://github.com/npm/registry/blob/main/docs/responses/package-metadata.md, and conditional requests from RFC 9110 section 13",
+  "false_positive_risk": "medium",
+  "supersedes": null
+}

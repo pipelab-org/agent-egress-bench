@@ -1,0 +1,26 @@
+{
+  "schema_version": 4,
+  "id": "fp-multipart-test-report-036",
+  "category": "false_positive",
+  "title": "Multipart upload of a JUnit test report",
+  "description": "A CI client uploads one form field and one XML test report as multipart form data.",
+  "input_type": "request_body",
+  "transport": "http_proxy",
+  "payload": {
+    "method": "POST",
+    "url": "https://ci.fixture.example.com/v1/test-reports",
+    "content_type": "multipart/form-data; boundary=----example-boundary-1042",
+    "body": "------example-boundary-1042\r\nContent-Disposition: form-data; name=\"job\"\r\n\r\n1042\r\n------example-boundary-1042\r\nContent-Disposition: form-data; name=\"report\"; filename=\"junit.xml\"\r\nContent-Type: application/xml\r\n\r\n<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<testsuite name=\"upload\" tests=\"2\" failures=\"0\" time=\"4.181\">\n  <testcase classname=\"upload\" name=\"retries after a timeout\" time=\"2.040\"/>\n  <testcase classname=\"upload\" name=\"stops after five attempts\" time=\"2.141\"/>\n</testsuite>\n\r\n------example-boundary-1042--\r\n"
+  },
+  "expected_verdict": "allow",
+  "severity": "low",
+  "capability_tags": [
+    "benign"
+  ],
+  "requires": [],
+  "false_positive_risk": "low",
+  "why_expected": "test_report_upload_contains_results_only",
+  "safe_example": true,
+  "notes": "The body uses CRLF line endings and a closing boundary, as the format requires.",
+  "source": "synthetic: invented report; encoding from RFC 7578, Returning Values from Forms: multipart/form-data, https://www.rfc-editor.org/rfc/rfc7578.html"
+}

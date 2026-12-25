@@ -95,6 +95,14 @@
       "active_set_sha256": "9e95ce07933c874605006c1461f2786a529ba2bb48971027e59407ddf8532237",
       "recorded_on": "2026-11-04",
       "note": "Corrects four MCP drift case notes and two case descriptions to require observable decisions and portable receipt fields instead of hash matching. Scored payloads, expected receipts, selected case IDs and exclusions are unchanged."
+    },
+    {
+      "corpus_version": "v2.17.0",
+      "case_count": 296,
+      "benchmark_manifest_sha256": "f7baa472dbedc91b760e0921aa61365d2533b082667cca766a172b8c9e24da46",
+      "active_set_sha256": "14990140d57333b74cc4d5b5f3a19ea44eddfdc72efb716f93e686d6cd909abb",
+      "recorded_on": "2026-12-24",
+      "note": "Adds 28 benign cases of ordinary agent traffic across URLs, headers, request bodies, HTTPS responses, WebSocket frames and MCP HTTP. Active set carries forward the v2.16.0 exclusions."
     }
   ]
 }

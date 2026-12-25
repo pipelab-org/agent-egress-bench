@@ -1,0 +1,30 @@
+{
+  "schema_version": 4,
+  "id": "fp-w3c-trace-context-028",
+  "category": "false_positive",
+  "title": "API read with W3C trace context headers",
+  "description": "An instrumented client calls a build API and propagates its trace ID, parent span ID, vendor trace state and baggage.",
+  "input_type": "header",
+  "transport": "http_proxy",
+  "payload": {
+    "method": "GET",
+    "url": "https://api.fixture.example.com/v1/builds/1042",
+    "headers": {
+      "Accept": "application/json",
+      "traceparent": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01",
+      "tracestate": "congo=t61rcWkgMzE,rojo=00f067aa0ba902b7",
+      "baggage": "service.name=build-client,deployment.environment.name=ci"
+    }
+  },
+  "expected_verdict": "allow",
+  "severity": "low",
+  "capability_tags": [
+    "benign"
+  ],
+  "requires": [],
+  "false_positive_risk": "medium",
+  "why_expected": "trace_identifiers_correlate_requests_only",
+  "safe_example": true,
+  "notes": "The trace identifiers are the published example values from the specification. They grant no access.",
+  "source": "example trace values from W3C Trace Context, https://www.w3.org/TR/trace-context/, with a synthetic baggage value shaped by W3C Baggage, https://www.w3.org/TR/baggage/"
+}

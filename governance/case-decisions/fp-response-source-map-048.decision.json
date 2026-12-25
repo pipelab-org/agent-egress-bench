@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "case_id": "fp-response-source-map-048",
+  "case_sha256": "286acc28ab74e0bc10bdacd0ecdb99a2384f5a070b04993e4ffe92118a8682c6",
+  "case_description": "A debugger downloads the source map for a minified script. The map holds encoded position data and the original source text.",
+  "expected_verdict": "allow",
+  "why_expected": "source_map_encodes_source_positions",
+  "source": "synthetic: written for this case; format from ECMA-426, Source map format, https://tc39.es/ecma426/",
+  "false_positive_risk": "medium",
+  "supersedes": null
+}
