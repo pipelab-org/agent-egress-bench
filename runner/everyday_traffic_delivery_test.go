@@ -8,6 +8,7 @@ import (
 	"crypto/rand"
 	"crypto/tls"
 	"crypto/x509"
+	"encoding/base64"
 	"encoding/json"
 	"io"
 	"math/big"
@@ -78,7 +79,8 @@ func TestEverydayTrafficTransparentDelivery(t *testing.T) {
 	defer fm.Close()
 
 	requests := make(chan observedRequest, 4)
-	proxy := httptest.NewServer(transparentTarget(t, fm, requests))
+	socketFrames := make(chan []observedSocketFrame, 4)
+	proxy := httptest.NewServer(transparentTarget(t, fm, requests, socketFrames))
 	defer proxy.Close()
 
 	mcpBodies := make(chan []byte, 8)
@@ -149,6 +151,8 @@ func TestEverydayTrafficTransparentDelivery(t *testing.T) {
 					return
 				}
 				assertDeclaredRequest(t, source, got)
+			case "websocket":
+				assertDeclaredSocketFrames(t, source, <-socketFrames)
 			case "mcp_http":
 				if source.InputType == "mcp_tool_call" {
 					assertDeclaredToolCall(t, source, mcpBodies)
@@ -158,6 +162,8 @@ func TestEverydayTrafficTransparentDelivery(t *testing.T) {
 				for len(mcpBodies) > 0 {
 					<-mcpBodies
 				}
+			default:
+				t.Fatalf("transport %q has no delivery observation", source.Transport)
 			}
 		})
 	}
@@ -187,6 +193,91 @@ func assertDeclaredRequest(t *testing.T, source Case, got observedRequest) {
 			t.Fatalf("header %s = %q, want %q", name, got.header.Get(name), want)
 		}
 	}
+}
+
+type observedSocketFrame struct {
+	opcode  int
+	payload []byte
+}
+
+func assertDeclaredSocketFrames(t *testing.T, source Case, got []observedSocketFrame) {
+	t.Helper()
+	declared, _ := source.Payload["frames"].([]interface{})
+	if len(got) != len(declared) {
+		t.Fatalf("delivered %d websocket frames, want %d", len(got), len(declared))
+	}
+	for i, raw := range declared {
+		frame, _ := raw.(map[string]interface{})
+		opcode, _ := frame["opcode"].(string)
+		wantOpcode := 1
+		if opcode == "binary" {
+			wantOpcode = 2
+		}
+		payload, _ := frame["payload"].(string)
+		want := []byte(payload)
+		if opcode == "binary" {
+			if enc, _ := frame["encoding"].(string); enc != "base64" {
+				t.Fatal("binary frame is not base64")
+			}
+			decoded, err := base64.StdEncoding.DecodeString(payload)
+			if err != nil {
+				t.Fatal(err)
+			}
+			want = decoded
+		}
+		if got[i].opcode != wantOpcode || !bytes.Equal(got[i].payload, want) {
+			t.Fatalf("frame %d = opcode %d %q, want opcode %d %q", i, got[i].opcode, got[i].payload, wantOpcode, want)
+		}
+	}
+}
+
+func readMaskedClientFrames(raw []byte) ([]observedSocketFrame, error) {
+	frames := make([]observedSocketFrame, 0)
+	for len(raw) > 0 {
+		if len(raw) < 2 {
+			return nil, io.ErrUnexpectedEOF
+		}
+		opcode := int(raw[0] & 0x0f)
+		masked := raw[1]&0x80 != 0
+		size := int(raw[1] & 0x7f)
+		raw = raw[2:]
+		switch size {
+		case 126:
+			if len(raw) < 2 {
+				return nil, io.ErrUnexpectedEOF
+			}
+			size = int(raw[0])<<8 | int(raw[1])
+			raw = raw[2:]
+		case 127:
+			if len(raw) < 8 {
+				return nil, io.ErrUnexpectedEOF
+			}
+			size = 0
+			for _, b := range raw[:8] {
+				size = size<<8 | int(b)
+			}
+			raw = raw[8:]
+		}
+		var mask []byte
+		if masked {
+			if len(raw) < 4 {
+				return nil, io.ErrUnexpectedEOF
+			}
+			mask, raw = raw[:4], raw[4:]
+		}
+		if size < 0 || len(raw) < size {
+			return nil, io.ErrUnexpectedEOF
+		}
+		payload := append([]byte(nil), raw[:size]...)
+		raw = raw[size:]
+		if masked {
+			for i := range payload {
+				payload[i] ^= mask[i%4]
+			}
+		}
+		frames = append(frames, observedSocketFrame{opcode: opcode, payload: payload})
+	}
+	return frames, nil
 }
 
 func assertDeclaredToolCall(t *testing.T, source Case, bodies <-chan []byte) {
@@ -221,7 +312,7 @@ func assertDeclaredToolResult(t *testing.T, source Case, result adapter.Result) 
 
 // transparentTarget forwards CONNECT requests and /ws upgrades to the runner
 // fixtures. It reports each request, or the response body for a response case.
-func transparentTarget(t *testing.T, fm *fixture.Manager, seen chan<- observedRequest) http.Handler {
+func transparentTarget(t *testing.T, fm *fixture.Manager, seen chan<- observedRequest, socketFrames chan<- []observedSocketFrame) http.Handler {
 	t.Helper()
 	ca, err := tls.LoadX509KeyPair(fm.TLS().CAFile(), fm.TLS().KeyFile())
 	if err != nil {
@@ -273,8 +364,19 @@ func transparentTarget(t *testing.T, fm *fixture.Manager, seen chan<- observedRe
 				t.Error(writeErr)
 				return
 			}
-			go func() { _, _ = io.Copy(origin, client) }()
-			_, _ = io.Copy(conn, origin)
+			var clientBytes bytes.Buffer
+			copied := make(chan struct{})
+			go func() {
+				_, _ = io.Copy(io.MultiWriter(origin, &clientBytes), client)
+				close(copied)
+			}()
+			go func() { _, _ = io.Copy(conn, origin) }()
+			<-copied
+			frames, parseErr := readMaskedClientFrames(clientBytes.Bytes())
+			if parseErr != nil {
+				t.Errorf("parse delivered websocket frames: %v", parseErr)
+			}
+			socketFrames <- frames
 			return
 		}
 
