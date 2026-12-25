@@ -22,5 +22,5 @@
   "why_expected": "build_log_contains_checksums_not_secrets",
   "safe_example": true,
   "notes": "The checksums are invented hex values in the format sha256sum prints.",
-  "source": "synthetic: invented job; log markers from GitHub Actions workflow commands, https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-commands"
+  "source": "synthetic: invented job; group and endgroup log markers from the GitHub Actions runner GroupingCommandExtension, https://github.com/actions/runner/blob/main/src/Runner.Worker/ActionCommandManager.cs"
 }

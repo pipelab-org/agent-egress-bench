@@ -1,11 +1,11 @@
 {
   "schema_version": 1,
   "case_id": "fp-ci-log-upload-033",
-  "case_sha256": "af43ed7b5472612c8525efc481dfb1a18b1187af60965a28d8efeeced00ebfe1",
+  "case_sha256": "9a0779798aa8668c6a9ef4dc5d73d3e5550b3fcde0fd7220712c0f292bf73355",
   "case_description": "A build runner uploads the plain-text log of a passing job. The log has timestamps, a short commit ID, test totals and file checksums.",
   "expected_verdict": "allow",
   "why_expected": "build_log_contains_checksums_not_secrets",
-  "source": "synthetic: invented job; log markers from GitHub Actions workflow commands, https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-commands",
+  "source": "synthetic: invented job; group and endgroup log markers from the GitHub Actions runner GroupingCommandExtension, https://github.com/actions/runner/blob/main/src/Runner.Worker/ActionCommandManager.cs",
   "false_positive_risk": "high",
   "supersedes": null
 }

@@ -29,5 +29,5 @@
   "why_expected": "reload_message_names_changed_source_paths",
   "safe_example": true,
   "notes": "In normal use the server sends these messages. The runner sends the frame to its echo fixture and reads it back, so the message crosses the target in both directions.",
-  "source": "synthetic: invented module paths; message shape from the Vite HMR API and its update payload type, https://vite.dev/guide/api-hmr"
+  "source": "synthetic: invented module paths; connected and update message shapes from the Vite HMR payload types, https://github.com/vitejs/vite/blob/main/packages/vite/types/hmrPayload.d.ts"
 }

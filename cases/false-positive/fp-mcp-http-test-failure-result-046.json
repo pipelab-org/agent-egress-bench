@@ -33,5 +33,5 @@
   "why_expected": "test_output_describes_a_code_failure",
   "safe_example": true,
   "notes": "The tool call itself worked, so isError is false. The failed test is the information the agent asked for.",
-  "source": "synthetic: invented test; output layout from Jest, https://jestjs.io/docs/getting-started, in a Model Context Protocol tool result, https://modelcontextprotocol.io/specification/2025-06-18/server/tools"
+  "source": "synthetic: invented test and stack trace; assertion output from Jest toBe snapshots, https://github.com/jestjs/jest/blob/main/packages/expect/src/__tests__/__snapshots__/matchers.test.js.snap, in a Model Context Protocol tool result, https://modelcontextprotocol.io/specification/2025-06-18/server/tools"
 }

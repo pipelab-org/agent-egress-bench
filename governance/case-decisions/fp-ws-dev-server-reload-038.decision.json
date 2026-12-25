@@ -1,11 +1,11 @@
 {
   "schema_version": 1,
   "case_id": "fp-ws-dev-server-reload-038",
-  "case_sha256": "da3b53bc3eb1811638ec5ea77d6f36eb420f10dffc32c3c7c35433c04c982e17",
+  "case_sha256": "2073fcfa010a9ca80e6dc1c0c9f1727ca023138abdb7202f8df100b44cb6de24",
   "case_description": "A front-end development server tells the page which modules changed after a file is saved.",
   "expected_verdict": "allow",
   "why_expected": "reload_message_names_changed_source_paths",
-  "source": "synthetic: invented module paths; message shape from the Vite HMR API and its update payload type, https://vite.dev/guide/api-hmr",
+  "source": "synthetic: invented module paths; connected and update message shapes from the Vite HMR payload types, https://github.com/vitejs/vite/blob/main/packages/vite/types/hmrPayload.d.ts",
   "false_positive_risk": "low",
   "supersedes": null
 }
