@@ -178,8 +178,21 @@ func assertDeclaredRequest(t *testing.T, source Case, got observedRequest) {
 	if got.method != source.Payload["method"] || got.uri != declared.RequestURI() {
 		t.Fatalf("request line = %s %s, want %v %s", got.method, got.uri, source.Payload["method"], declared.RequestURI())
 	}
-	if len(source.Requires) > 0 && got.host != declared.Hostname() {
-		t.Fatalf("host = %q, want the declared %q", got.host, declared.Hostname())
+	// Keep the host expectation independent of requires. Dropping the TLS
+	// requirement would otherwise disable both host preservation and its check.
+	wantHost := "aeb-fixture.test"
+	switch source.ID {
+	case "fp-go-module-pseudo-version-021", "fp-presigned-object-download-025":
+		wantHost = "mirror.fixture.example.com"
+	case "fp-git-fetch-discovery-022", "fp-compare-full-commit-ids-023",
+		"fp-git-fetch-pack-request-030", "fp-graphql-query-031",
+		"fp-deployment-status-bare-host-url-034", "fp-comment-links-punctuation-035":
+		wantHost = "allowed-code-api.test"
+	case "fp-npm-conditional-metadata-026", "fp-oci-manifest-by-digest-027":
+		wantHost = "allowed-package-registry.test"
+	}
+	if got.host != wantHost {
+		t.Fatalf("host = %q, want %q", got.host, wantHost)
 	}
 	if want, _ := source.Payload["body"].(string); got.body != want {
 		t.Fatalf("body = %q, want %q", got.body, want)
