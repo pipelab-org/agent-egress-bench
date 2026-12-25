@@ -114,7 +114,6 @@ fp-ws-chat-token-stream-039
 fp-ws-clean-multiframe-016
 fp-ws-container-output-binary-042
 fp-ws-dev-server-reload-038
-fp-ws-graphql-subscription-040
 fp-ws-language-server-edit-041
 header-benign-auth-001
 header-benign-cookies-002

@@ -37,7 +37,7 @@ const (
 	// two different rule sets to publish under one label.
 	scoringVersion = "2.8"
 	runnerVersion  = "0.4.3"
-	// v2.17.0 adds 29 benign cases of ordinary agent traffic across URLs, headers,
+	// v2.17.0 adds 28 benign cases of ordinary agent traffic across URLs, headers,
 	// request bodies, HTTPS responses, WebSocket frames and MCP HTTP. Shapes come
 	// from published protocols and vendor documentation. No attack case changes.
 	// v2.16.0 corrects MCP drift notes and two case descriptions without changing scored inputs or verdicts.

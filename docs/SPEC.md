@@ -153,7 +153,7 @@ Each artifact family has its own active writer version and accepted reader versi
 }
 ```
 
-URL and request body cases may also carry `headers`, an object of header names and string values that the runner sends with the request.
+URL and request body cases may also carry `headers`, an object of header names and string values. Support depends on the runner and transport; the built-in proxy adapter sends them to the destination on `http_proxy` cases.
 
 ### Header cases (`input_type: header`)
 

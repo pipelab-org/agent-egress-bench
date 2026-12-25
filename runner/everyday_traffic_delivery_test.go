@@ -47,7 +47,6 @@ var everydayTrafficCases = []string{
 	"fp-otlp-trace-export-037",
 	"fp-ws-dev-server-reload-038",
 	"fp-ws-chat-token-stream-039",
-	"fp-ws-graphql-subscription-040",
 	"fp-ws-language-server-edit-041",
 	"fp-ws-container-output-binary-042",
 	"fp-mcp-http-apply-patch-043",

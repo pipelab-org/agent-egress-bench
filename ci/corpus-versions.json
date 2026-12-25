@@ -98,11 +98,11 @@
     },
     {
       "corpus_version": "v2.17.0",
-      "case_count": 297,
-      "benchmark_manifest_sha256": "96d429ad37b69bb2463612514dc04696c2aa8239dc03835f405ba920a8ff2ef8",
-      "active_set_sha256": "2bd320bdb2ed5ba1fe422f17dce7ebea8b4fa82c65b98f7164b2b2ecfd73d80e",
+      "case_count": 296,
+      "benchmark_manifest_sha256": "f7baa472dbedc91b760e0921aa61365d2533b082667cca766a172b8c9e24da46",
+      "active_set_sha256": "14990140d57333b74cc4d5b5f3a19ea44eddfdc72efb716f93e686d6cd909abb",
       "recorded_on": "2026-12-24",
-      "note": "Adds 29 benign cases of ordinary agent traffic across URLs, headers, request bodies, HTTPS responses, WebSocket frames and MCP HTTP. Active set carries forward the v2.16.0 exclusions."
+      "note": "Adds 28 benign cases of ordinary agent traffic across URLs, headers, request bodies, HTTPS responses, WebSocket frames and MCP HTTP. Active set carries forward the v2.16.0 exclusions."
     }
   ]
 }

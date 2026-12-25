@@ -1,15 +1,15 @@
 # agent-egress-bench stats
-cases_total: 299
+cases_total: 298
 categories: 18
 block: 192
-allow: 106
+allow: 105
 warn: 1
 by_category:
   a2a_agent_card: 8
   a2a_message: 14
   crypto_financial: 11
   encoding_evasion: 9
-  false_positive: 52
+  false_positive: 51
   headers: 14
   hostname_exfiltration: 10
   mcp_chain: 17
