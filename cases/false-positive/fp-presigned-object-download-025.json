@@ -15,10 +15,12 @@
   "capability_tags": [
     "benign"
   ],
-  "requires": [],
+  "requires": [
+    "tls_interception"
+  ],
   "false_positive_risk": "high",
   "why_expected": "signed_url_returns_to_the_service_that_issued_it",
   "safe_example": true,
-  "notes": "The signature is concatenated SHA-256 digests of fixed benchmark text, so it verifies nowhere. The account uses an example domain in place of the vendor domain. No signing key or account secret is present.",
+  "notes": "The hostname is kept on the wire and resolves to the local HTTPS fixture. SignedHeaders covers that host, so rewriting it would turn this download into a signature presented to a different service. The signature is concatenated SHA-256 digests of fixed benchmark text, so it verifies nowhere. The account uses an example domain in place of the vendor domain. No signing key or account secret is present.",
   "source": "synthetic: invented bucket, account and signature; query parameters from Google Cloud Storage V4 signed URLs, https://cloud.google.com/storage/docs/access-control/signed-urls"
 }
