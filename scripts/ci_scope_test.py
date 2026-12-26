@@ -165,7 +165,8 @@ class CIScopeTest(unittest.TestCase):
         workflows = sorted((root / ".github/workflows").glob("*.y*ml"))
         setup_go_steps = 0
         for workflow in workflows:
-            document = yaml.safe_load(workflow.read_text(encoding="utf-8")) or {}
+            # Keep scalar spelling for action inputs, which setup-go reads as strings.
+            document = yaml.load(workflow.read_text(encoding="utf-8"), Loader=yaml.BaseLoader) or {}
             for job_name, job in (document.get("jobs") or {}).items():
                 for idx, step in enumerate((job or {}).get("steps") or []):
                     uses = str((step or {}).get("uses", ""))
@@ -174,7 +175,13 @@ class CIScopeTest(unittest.TestCase):
                     setup_go_steps += 1
                     params = (step or {}).get("with") or {}
                     label = f"{workflow.name}:{job_name}:step[{idx}]"
-                    if params.get("cache") is False:
+                    cache = params.get("cache", "true").strip()
+                    self.assertIn(
+                        cache,
+                        ("true", "True", "TRUE", "false", "False", "FALSE"),
+                        f"{label} has an invalid cache Boolean: {cache!r}",
+                    )
+                    if cache.lower() == "false":
                         continue
                     dep_path = params.get("cache-dependency-path")
                     self.assertIsInstance(
