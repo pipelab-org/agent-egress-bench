@@ -17,22 +17,26 @@ class CIScopeTest(unittest.TestCase):
         earlier = "1aa9741927ec5546036506a0ec764e1b41b1a241"
         retired = "856e474c1697f3897ccaa156f083e0b9504196e0"
         previous = "c6497bf81506c0167df6188a99839638396d3331"
-        current = "f83ea66763931ffe242f3e2ade67f4fb82c54087"
-        target = "39014230aaf96ac1de45215a9210c77795c894af"
-        self.assertEqual((earlier, previous, current, target), approved)
+        prior = "f83ea66763931ffe242f3e2ade67f4fb82c54087"
+        current = "39014230aaf96ac1de45215a9210c77795c894af"
+        target = "096f0a417fe24fcab4e6093ddbe808c4c126e72b"
+        self.assertEqual((earlier, previous, prior, current, target), approved)
         prefix = "    uses: pipelab-org/agent-review/.github/workflows/agent-review-reusable.yaml@"
         earliest = prefix + earlier + " # main"
-        prior = prefix + previous + " # main"
+        older = prefix + previous + " # main"
+        prev_line = prefix + prior + " # main"
         old = prefix + current + " # main"
         new = prefix + target + " # main"
         cases = [
             ("single", [old], current),
             ("earlier", [earliest] * 3, earlier),
-            ("previous", [prior] * 3, previous),
+            ("previous", [older] * 3, previous),
+            ("prior", [prev_line] * 3, prior),
             ("current", [old] * 3, current),
             ("target", [new] * 3, target),
             ("mixed", [new, old, new], None),
-            ("mixed-with-previous", [new, prior, new], None),
+            ("mixed-with-prior", [new, prev_line, new], None),
+            ("mixed-with-previous", [new, older, new], None),
             ("mixed-with-earlier", [new, earliest, new], None),
             ("missing comment", [new, prefix + current, new], None),
             ("same pin missing comment", [old, old, prefix + current], None),
