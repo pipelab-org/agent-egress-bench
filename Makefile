@@ -30,6 +30,7 @@ AEB_IMMUTABILITY_BASE ?= origin/main
 # shared-state defects that ordinary go test would miss. It requires the Go
 # toolchain needed by runner/go.mod (currently Go 1.26 or newer).
 preflight: check-test-layout check-neutrality-boundary check-contracts check-schema-catalog check-schema-discovery-feed check-public-contracts check-case-immutability check-case-governance check-frozen-schema-immutability check-schema-copies check-docs check-operator-kit check-citation test-capability-registry check-capability-registry-history check-scorecard-workflow test-label-boundary test-runner-parity test-runner-image test-validate validate-cases test-runner test-receipt-generator test-control-evidence-vectors test-control-evidence-verifier test-control-evidence-v1-verifier test-control-evidence-g2-authentication test-pipelock-example test-release-build test-release-workflow check-stats check-gauntlet-site check-result-pointers check-claim-language check-readme-categories check-diagrams
+	@PYTHONDONTWRITEBYTECODE=1 python3 -m unittest scripts.ci_scope_test.CIScopeTest.test_setup_go_steps_configure_explicit_cache_or_disable_it
 
 # Mandatory repository validation may check shared contracts, but it must not
 # execute a product or decide which product-specific scores are acceptable.

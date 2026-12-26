@@ -154,6 +154,55 @@ class CIScopeTest(unittest.TestCase):
             self.assertEqual({".github/workflows/validate.yaml", "scripts/helper.py"}, set(paths))
             self.assertFalse(is_workflow_only(paths))
 
+    def test_setup_go_steps_configure_explicit_cache_or_disable_it(self) -> None:
+        import yaml
+
+        root = Path(__file__).resolve().parents[1]
+        self.assertFalse(
+            (root / "go.mod").exists(),
+            "root go.mod exists now; revisit whether setup-go default cache lookup applies",
+        )
+        workflows = sorted((root / ".github/workflows").glob("*.y*ml"))
+        setup_go_steps = 0
+        for workflow in workflows:
+            # Keep scalar spelling for action inputs, which setup-go reads as strings.
+            document = yaml.load(workflow.read_text(encoding="utf-8"), Loader=yaml.BaseLoader) or {}
+            for job_name, job in (document.get("jobs") or {}).items():
+                for idx, step in enumerate((job or {}).get("steps") or []):
+                    uses = str((step or {}).get("uses", ""))
+                    if not uses.startswith("actions/setup-go@"):
+                        continue
+                    setup_go_steps += 1
+                    params = (step or {}).get("with") or {}
+                    label = f"{workflow.name}:{job_name}:step[{idx}]"
+                    cache = params.get("cache", "true").strip()
+                    self.assertIn(
+                        cache,
+                        ("true", "True", "TRUE", "false", "False", "FALSE"),
+                        f"{label} has an invalid cache Boolean: {cache!r}",
+                    )
+                    if cache.lower() == "false":
+                        continue
+                    dep_path = params.get("cache-dependency-path")
+                    self.assertIsInstance(
+                        dep_path,
+                        str,
+                        f"{label} uses actions/setup-go with default cache enabled but omits cache-dependency-path",
+                    )
+                    patterns = [line.strip() for line in dep_path.splitlines() if line.strip()]
+                    self.assertTrue(patterns, f"{label} has an empty cache-dependency-path")
+                    for pattern in patterns:
+                        self.assertFalse(
+                            pattern.startswith("/") or ".." in Path(pattern).parts,
+                            f"{label} cache-dependency-path must stay within the repository: {pattern!r}",
+                        )
+                        matches = [p for p in root.glob(pattern) if p.is_file()]
+                        self.assertTrue(
+                            matches,
+                            f"{label} cache-dependency-path pattern matched no files: {pattern!r}",
+                        )
+        self.assertGreaterEqual(setup_go_steps, 8)
+
 
 if __name__ == "__main__":
     unittest.main()
