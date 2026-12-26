@@ -57,6 +57,9 @@ jobs:
           # runner/go.mod requires Go 1.26; this toolchain also builds validate
           # and the receipt generator covered by the shared local preflight.
           go-version: "1.26"
+          cache-dependency-path: |
+            runner/go.sum
+            control-evidence/**/go.sum
 
       - name: Install pinned GoReleaser for release archive integration
         if: steps.scope.outputs.workflow_only != 'true'
@@ -110,6 +113,7 @@ jobs:
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
           go-version: "1.26"
+          cache-dependency-path: runner/go.sum
 
       - name: Run runner tests
         run: cd runner && go test -race -count=1 ./...
@@ -132,6 +136,7 @@ jobs:
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
           go-version: "1.26"
+          cache-dependency-path: runner/go.sum
 
       - name: Collect Go coverage
         run: |
@@ -168,6 +173,8 @@ jobs:
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
           go-version: "1.24"
+          # validate/go.mod has no external dependencies.
+          cache: false
 
       - name: Test validate module at its declared minimum
         run: |
@@ -189,6 +196,7 @@ jobs:
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
           go-version: "1.26.12"
+          cache-dependency-path: runner/go.sum
 
       - name: Scan both modules for called vulnerabilities
         run: |
