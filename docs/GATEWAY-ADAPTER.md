@@ -166,8 +166,7 @@ Setting `inventory_proof.mode` to `case_cache_fill` changes what's proven. For
 each static `mcp_http` `mcp_tool_definition` case, the runner:
 
 1. publishes the case's inventory at a fresh, unguessable fixture endpoint;
-2. restarts the managed gateway, so nothing it remembers from an earlier case can
-   decide this one;
+2. restarts the managed gateway, isolating each case from prior process memory;
 3. runs `register_case_command`, which must return only after the gateway has
    read that endpoint;
 4. requires exactly one complete `tools/list` response from the endpoint during
@@ -206,6 +205,8 @@ record under `evidence.inventory_proof`.
 Limits:
 
 - The gateway must be runner-managed. An operator-started gateway is rejected.
+- Restarting the managed gateway clears process memory only; operators must
+  isolate any persistent stores (files or databases) between cases.
 - A gateway that reads the list more than once while registering is unscoreable.
 - A gateway that renames tools, for example by adding a server prefix, is
   unscoreable.

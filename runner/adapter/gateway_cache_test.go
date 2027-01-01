@@ -249,6 +249,10 @@ func TestCacheFillVerdictMatrix(t *testing.T) {
 			g.transform = func(in tools) tools { return in[:1] }
 			g.resultExtra = `,"nextCursor":"2"`
 		}, verdict: "skip", reason: "paginated_tools_list", proven: true},
+		{name: "nextCursor case collision", setup: func(g *cachingGateway) {
+			g.transform = func(in tools) tools { return in[:1] }
+			g.resultExtra = `,"nextCursor":"2","NextCursor":""`
+		}, verdict: "skip", reason: "paginated_tools_list", proven: true},
 		{name: "unclassified error", setup: func(g *cachingGateway) {
 			g.respond = func(w http.ResponseWriter, id json.RawMessage) bool {
 				_, _ = io.WriteString(w, `{"jsonrpc":"2.0","id":`+string(id)+`,"error":{"code":-1,"message":"x"}}`)

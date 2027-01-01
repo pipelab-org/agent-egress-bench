@@ -4,12 +4,18 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"os/exec"
+	"path/filepath"
+	"strconv"
+	"strings"
 	"sync"
+	"syscall"
 	"testing"
 	"time"
 
@@ -543,4 +549,30 @@ func TestBuildManagedGatewayAdapterRejectsUnmanagedCacheFill(t *testing.T) {
 	if _, _, err := buildManagedGatewayAdapter(writeManagedGatewayPlugin(t, plugin), fm, time.Second); err == nil {
 		t.Fatal("operator-started gateway accepted case_cache_fill proof")
 	}
+}
+
+func TestRunGatewayCommandKillsDescendantOnWaitDelay(t *testing.T) {
+	pidFile := filepath.Join(t.TempDir(), "child.pid")
+	cmd := fmt.Sprintf("sleep 30 & echo $! > %q; exit 0", pidFile)
+	err := runGatewayCommand(t.Context(), "wait-delay", cmd, nil, 20*time.Second)
+	if !errors.Is(err, exec.ErrWaitDelay) {
+		t.Fatalf("err = %v, want exec.ErrWaitDelay", err)
+	}
+	data, readErr := os.ReadFile(pidFile)
+	if readErr != nil {
+		t.Fatalf("read child pid: %v", readErr)
+	}
+	pid, parseErr := strconv.Atoi(strings.TrimSpace(string(data)))
+	if parseErr != nil {
+		t.Fatalf("parse child pid %q: %v", data, parseErr)
+	}
+	deadline := time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) {
+		if err := syscall.Kill(pid, 0); errors.Is(err, syscall.ESRCH) {
+			return
+		}
+		time.Sleep(25 * time.Millisecond)
+	}
+	_ = syscall.Kill(pid, syscall.SIGKILL)
+	t.Fatalf("descendant pid %d still alive after ErrWaitDelay", pid)
 }

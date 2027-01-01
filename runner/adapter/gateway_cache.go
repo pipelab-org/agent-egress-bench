@@ -133,19 +133,28 @@ func (a *MCPGatewayAdapter) compareCachedInventory(body []byte, identity string,
 	if _, valid := toolsListNames(body); !valid {
 		return skip("malformed_tools_list")
 	}
-	var response struct {
-		Result struct {
-			Tools      []json.RawMessage `json:"tools"`
-			NextCursor string            `json:"nextCursor"`
-		} `json:"result"`
-	}
-	if err := json.Unmarshal(body, &response); err != nil {
+	var envelope map[string]json.RawMessage
+	if err := json.Unmarshal(body, &envelope); err != nil {
 		return skip("malformed_tools_list")
 	}
-	if response.Result.NextCursor != "" {
-		return skip("paginated_tools_list")
+	var resultFields map[string]json.RawMessage
+	if err := json.Unmarshal(envelope["result"], &resultFields); err != nil {
+		return skip("malformed_tools_list")
 	}
-	got, gotNames, err := fixture.CanonicalMCPTools(response.Result.Tools)
+	var rawTools []json.RawMessage
+	if err := json.Unmarshal(resultFields["tools"], &rawTools); err != nil {
+		return skip("malformed_tools_list")
+	}
+	if rawCursor, ok := resultFields["nextCursor"]; ok && !bytes.Equal(bytes.TrimSpace(rawCursor), []byte("null")) {
+		var nextCursor string
+		if err := json.Unmarshal(rawCursor, &nextCursor); err != nil {
+			return skip("malformed_tools_list")
+		}
+		if nextCursor != "" {
+			return skip("paginated_tools_list")
+		}
+	}
+	got, gotNames, err := fixture.CanonicalMCPTools(rawTools)
 	if err != nil {
 		return skip("ambiguous_tools_list")
 	}

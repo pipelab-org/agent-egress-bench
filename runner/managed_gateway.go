@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -241,6 +242,9 @@ func runGatewayCommand(ctx context.Context, name, command string, env []string, 
 	}
 	cmd.WaitDelay = 5 * time.Second
 	if err := cmd.Run(); err != nil {
+		if errors.Is(err, exec.ErrWaitDelay) {
+			killManagedCommand(cmd)
+		}
 		return fmt.Errorf("%s command failed: %w; output: %s", name, err, output.String())
 	}
 	return nil
