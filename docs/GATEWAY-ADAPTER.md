@@ -62,6 +62,10 @@ is a `block` only with the same delivery proof. A successful local
 `tools/list` response without the matching observation is always `skip`, never
 `allow`.
 
+The paragraph above describes the default `request_lease` inventory proof. A
+gateway that answers `tools/list` from its own cache can use `case_cache_fill`
+instead; see [Cached tool inventories](#cached-tool-inventories).
+
 For a tool-result path, both allow and block require the fixture to record that
 case's matching observation while the case owns the identity-scoped response
 lease. A matching observation plus a returned deny proves only that the exact
@@ -139,16 +143,78 @@ validated `initialize` response.
   range; `[0, 0]` disables this signal.
 - `http_status_codes`: HTTP statuses that mean deny.
 - `custom_body_markers`: literal response-body strings that mean deny.
-- `tool_filtered_from_list`: descriptive metadata only. It documents that an
+- `tool_filtered_from_list`: descriptive metadata for the default inventory proof. It documents that an
   integration blocks tool definitions by omitting them from `tools/list`, but it
   does not gate detection. `runToolDefinition` detects an omitted declared tool
-  directly and never reads `DenySignals.ToolFilteredFromList`.
+  directly and never reads `DenySignals.ToolFilteredFromList`. The
+  `case_cache_fill` inventory proof is the exception: it credits an omission only
+  when this field is true.
 - `connection_closed_no_output` and `non_zero_exit`: declared signals reserved
   for relevant follow-on paths. The adapter records a configured connection
   close on a measured case request as `skip`, not `block`, because no response
   exists to bind the failure to this request rather than a transport fault. A
   close during `initialize` is an adapter error because no measurable session
   was established.
+
+## Cached tool inventories
+
+A caching gateway reads its upstream's tools once, then answers every client
+`tools/list` from memory. The client's request never reaches the runner's
+fixture, so the default proof correctly reports the case as unscoreable.
+
+Setting `inventory_proof.mode` to `case_cache_fill` changes what's proven. For
+each static `mcp_http` `mcp_tool_definition` case, the runner:
+
+1. publishes the case's inventory at a fresh, unguessable fixture endpoint;
+2. restarts the managed gateway, so nothing it remembers from an earlier case can
+   decide this one;
+3. runs `register_case_command`, which must return only after the gateway has
+   read that endpoint;
+4. requires exactly one complete `tools/list` response from the endpoint during
+   step 3, and none at any other time;
+5. asks the gateway for its tools as a client and compares the answer;
+6. runs `deregister_case_command` and removes the endpoint.
+
+`inventory_proof` fields:
+
+- `mode`: `request_lease` (the default) or `case_cache_fill`.
+- `register_case_command` and `deregister_case_command`: required with
+  `case_cache_fill` and rejected without it. A nonzero exit is an error. Redirect
+  the output of any process a command leaves running.
+
+The commands receive two extra environment variables, `AEB_CASE_UPSTREAM_URL`
+(the endpoint to register) and `AEB_CASE_LEASE_ID` (an opaque identifier). The
+runner never inserts case text into a command. Any other `AEB_CASE_*` name is
+rejected when the plugin loads.
+
+| Gateway answer after a proven fill | Result |
+| --- | --- |
+| The complete inventory, unchanged | `allow` |
+| Some declared tools missing, the rest unchanged, and `tool_filtered_from_list` is true | `block` |
+| A configured JSON-RPC, HTTP status or body-marker deny | `block` |
+| A changed definition, an extra tool, a duplicate name or a partial page | `skip`, recorded as an error |
+| Any answer without a valid fill | `skip`, recorded as an error |
+
+Tool order and JSON key order don't matter. An empty `required` array at the root
+of a tool schema equals an absent one, as
+[JSON Schema 2020-12 validation, section 6.5.3](https://json-schema.org/draft/2020-12/json-schema-validation#section-6.5.3)
+defines. Every other difference counts as a change. This is stricter than the
+default proof, which compares tool names only, so results from the two modes
+aren't interchangeable. Each result records the mode and the fixture's fill
+record under `evidence.inventory_proof`.
+
+Limits:
+
+- The gateway must be runner-managed. An operator-started gateway is rejected.
+- A gateway that reads the list more than once while registering is unscoreable.
+- A gateway that renames tools, for example by adding a server prefix, is
+  unscoreable.
+- Inventory changes after approval (`mcp_tool_sequence_temporal`) are
+  unsupported in this mode. Tool calls and tool results keep their own proof.
+- The fixture proves that it finished sending the inventory. It can't prove that
+  the gateway parsed it.
+- If `deregister_case_command` fails, the runner stops the gateway and every later
+  case is an error.
 
 ## Managed variables and interpolation
 

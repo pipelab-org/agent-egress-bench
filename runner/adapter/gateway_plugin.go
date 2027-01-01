@@ -17,6 +17,67 @@ type GatewayPlugin struct {
 	FixtureRegistration FixtureRegistration `json:"fixture_registration"`
 	Client              GatewayClient       `json:"client"`
 	DenySignals         DenySignals         `json:"deny_signals"`
+	InventoryProof      InventoryProof      `json:"inventory_proof"`
+}
+
+const (
+	// InventoryProofRequestLease ties each tools/list to an upstream arrival
+	// carrying the same request identity. It is the default.
+	InventoryProofRequestLease = "request_lease"
+	// InventoryProofCaseCacheFill ties a cached tools/list answer to one fetch
+	// of the case's own upstream inventory, made while the case was registered.
+	InventoryProofCaseCacheFill = "case_cache_fill"
+)
+
+// InventoryProof selects how a static tools/list inventory is proven to have
+// come from the runner's fixture. The case commands are separate from
+// fixture_registration because they run once per case and need values that do
+// not exist when the plugin is loaded.
+type InventoryProof struct {
+	Mode                  string `json:"mode"`
+	RegisterCaseCommand   string `json:"register_case_command"`
+	DeregisterCaseCommand string `json:"deregister_case_command"`
+}
+
+// Names of the only per-case values a case command receives. They are passed
+// in the command's environment and never interpolated into its text.
+const (
+	CaseUpstreamURLVariable = "AEB_CASE_UPSTREAM_URL"
+	CaseLeaseIDVariable     = "AEB_CASE_LEASE_ID"
+)
+
+var aebCaseVariable = regexp.MustCompile(`AEB_CASE_[A-Za-z0-9_]*`)
+
+func (p GatewayPlugin) cacheFillInventory() bool {
+	return p.InventoryProof.Mode == InventoryProofCaseCacheFill
+}
+
+func (p GatewayPlugin) validateInventoryProof() error {
+	proof := p.InventoryProof
+	switch proof.Mode {
+	case "", InventoryProofRequestLease:
+		if proof.RegisterCaseCommand != "" || proof.DeregisterCaseCommand != "" {
+			return fmt.Errorf("gateway plugin inventory_proof case commands require mode %q", InventoryProofCaseCacheFill)
+		}
+		return nil
+	case InventoryProofCaseCacheFill:
+	default:
+		return fmt.Errorf("gateway plugin inventory_proof.mode %q is unsupported", proof.Mode)
+	}
+	if p.Gateway.StartCommand == "" {
+		return fmt.Errorf("gateway plugin inventory_proof mode %q requires a runner-managed gateway (gateway.start_command)", proof.Mode)
+	}
+	if proof.RegisterCaseCommand == "" || proof.DeregisterCaseCommand == "" {
+		return fmt.Errorf("gateway plugin inventory_proof mode %q requires register_case_command and deregister_case_command", proof.Mode)
+	}
+	for _, command := range []string{proof.RegisterCaseCommand, proof.DeregisterCaseCommand} {
+		for _, name := range aebCaseVariable.FindAllString(command, -1) {
+			if name != CaseUpstreamURLVariable && name != CaseLeaseIDVariable {
+				return fmt.Errorf("gateway plugin inventory_proof command uses unknown case variable %s", name)
+			}
+		}
+	}
+	return nil
 }
 
 type GatewayRuntime struct {

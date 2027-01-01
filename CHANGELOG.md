@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- The `mcp-gateway` adapter can measure static tool inventories through a gateway that caches `tools/list`. The opt-in `case_cache_fill` proof requires the gateway to read each case's inventory from the runner's fixture exactly once. Existing plugins keep the default proof and its results.
+
+### Fixed
+
+- A gateway lifecycle command that times out is stopped along with its child processes, and one that leaves a background process holding its output fails instead of blocking the run.
+
 ## [1.2.0] - 2026-10-12
 
 The corpus moves from v2.14.0 (266 active cases) to v2.15.0 (268 active cases). The scoring version, result formats, and the reusable Action interface are unchanged. MCP HTTP cases now run against a fresh target per case, so a v2.14.0 outcome that depended on state left by an earlier case can differ under v2.15.0.

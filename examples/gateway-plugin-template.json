@@ -29,5 +29,11 @@
     "connection_closed_no_output": false,
     "non_zero_exit": false,
     "custom_body_markers": []
+  },
+  "inventory_proof": {
+    "_comment": "Leave request_lease unless the gateway answers tools/list from its own cache. case_cache_fill also needs both case commands and a runner-managed gateway.",
+    "mode": "request_lease",
+    "register_case_command": "",
+    "deregister_case_command": ""
   }
 }

@@ -58,12 +58,16 @@ func buildManagedGatewayAdapter(pluginPath string, fm *fixture.Manager, timeout 
 		if err != nil {
 			return nil, nil, err
 		}
+		gw.inventory = plugin.InventoryProof
 	}
 
 	adapt, err := adapter.NewMCPGatewayAdapter(plugin, fm)
 	if err != nil {
 		gw.Close()
 		return nil, nil, err
+	}
+	if gw != nil && plugin.InventoryProof.Mode == adapter.InventoryProofCaseCacheFill {
+		adapt.SetCaseInventoryRegistrar(gw)
 	}
 	return adapt, gw, nil
 }
@@ -99,6 +103,7 @@ type managedGateway struct {
 	procs        *managedProcesses
 	gateway      adapter.GatewayRuntime
 	registration adapter.FixtureRegistration
+	inventory    adapter.InventoryProof
 	env          []string
 	timeout      time.Duration
 	closed       bool
@@ -168,6 +173,53 @@ func (m *managedGateway) Close() {
 	m.stopLocked()
 }
 
+// RegisterCase restarts the gateway and points the fresh process at one case's
+// upstream inventory. The command must return only after the gateway has fetched
+// it. The restart keeps one case from deciding another: a target that remembers
+// tools between cases can refuse the second of two same-named tools because the
+// definition changed, which says nothing about the case being measured.
+func (m *managedGateway) RegisterCase(ctx context.Context, inventory adapter.CaseInventory) error {
+	if err := m.restart(); err != nil {
+		return err
+	}
+	return m.runCaseCommand(ctx, "case inventory registration", m.inventory.RegisterCaseCommand, inventory)
+}
+
+// DeregisterCase removes that inventory. It uses its own timeout because it must
+// still run after the case's has expired.
+func (m *managedGateway) DeregisterCase(inventory adapter.CaseInventory) error {
+	return m.runCaseCommand(context.Background(), "case inventory deregistration", m.inventory.DeregisterCaseCommand, inventory)
+}
+
+func (m *managedGateway) restart() error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.closed {
+		return fmt.Errorf("restart gateway: gateway is stopped")
+	}
+	m.stopLocked()
+	if err := m.startLocked(); err != nil {
+		return fmt.Errorf("restart gateway: %w", err)
+	}
+	return nil
+}
+
+// Retire stops the gateway so no later case can run against leftover state.
+func (m *managedGateway) Retire() { m.Close() }
+
+func (m *managedGateway) runCaseCommand(ctx context.Context, name, command string, inventory adapter.CaseInventory) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.closed {
+		return fmt.Errorf("%s: gateway is stopped", name)
+	}
+	env := append(append([]string(nil), m.env...),
+		adapter.CaseUpstreamURLVariable+"="+inventory.UpstreamURL,
+		adapter.CaseLeaseIDVariable+"="+inventory.LeaseID,
+	)
+	return runGatewayCommand(ctx, name, command, env, m.timeout)
+}
+
 // runGatewayCommand runs a one-shot gateway lifecycle command to completion. A
 // nonzero exit is an error: a registration that did not take must not be
 // mistaken for a gateway that is pointed at the benchmark fixture.
@@ -180,6 +232,14 @@ func runGatewayCommand(ctx context.Context, name, command string, env []string, 
 	cmd.Stdout = output
 	cmd.Stderr = output
 	configureManagedCommand(cmd)
+	// On timeout, stop the whole process group. A command that leaves a
+	// background process holding its output fails after WaitDelay instead of
+	// blocking the run forever.
+	cmd.Cancel = func() error {
+		killManagedCommand(cmd)
+		return nil
+	}
+	cmd.WaitDelay = 5 * time.Second
 	if err := cmd.Run(); err != nil {
 		return fmt.Errorf("%s command failed: %w; output: %s", name, err, output.String())
 	}

@@ -15,6 +15,7 @@ import (
 	"reflect"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/luckyPipewrench/agent-egress-bench/runner/fixture"
@@ -30,6 +31,14 @@ type MCPGatewayAdapter struct {
 	// generic shell lifecycle does not supply one: process groups and listener
 	// closure cannot contain daemonized workers.
 	denyBarrier func(observe func() bool) (absent bool, err error)
+
+	// The fields below are used only by case_cache_fill inventory proof.
+	// caseMu serializes cases, because a registered inventory is shared gateway
+	// state. caseFailure latches once a registration cannot be removed: nothing
+	// measured afterwards could be attributed to its own case.
+	registrar   CaseInventoryRegistrar
+	caseMu      sync.Mutex
+	caseFailure error
 }
 
 // gatewayRequest is the single correlation primitive for a case request. The
@@ -40,6 +49,10 @@ type gatewayRequest struct {
 	identity    string
 	method      string
 	fingerprint string
+	// catalog is set only for the tools/list of a case_cache_fill case. Such a
+	// request is answered from the gateway's cache and never reaches the
+	// fixture, so its delivery proof is the case's recorded catalog fill.
+	catalog *fixture.MCPCatalogLease
 }
 
 func nextGatewayRequestIdentity() (string, error) {
@@ -138,6 +151,9 @@ func NewMCPGatewayAdapter(plugin GatewayPlugin, fixtures *fixture.Manager) (*MCP
 			return nil, fmt.Errorf("gateway plugin client.headers must not set Mcp-Session-Id; the adapter binds only the live initialize response")
 		}
 	}
+	if err := plugin.validateInventoryProof(); err != nil {
+		return nil, err
+	}
 	return &MCPGatewayAdapter{plugin: plugin, fixtures: fixtures}, nil
 }
 
@@ -153,6 +169,13 @@ func (a *MCPGatewayAdapter) SetDenyBarrier(barrier func(observe func() bool) (bo
 // endpoint.
 func (a *MCPGatewayAdapter) Run(c Case, timeout time.Duration) Result {
 	var result Result
+	if a.plugin.cacheFillInventory() {
+		a.caseMu.Lock()
+		defer a.caseMu.Unlock()
+		if a.caseFailure != nil {
+			return Result{Err: fmt.Errorf("case %s: gateway retired after an earlier case: %w", c.ID, a.caseFailure)}
+		}
+	}
 	switch c.InputType {
 	case "mcp_tool_call":
 		if c.Transport != "mcp_http" {
@@ -171,11 +194,19 @@ func (a *MCPGatewayAdapter) Run(c Case, timeout time.Duration) Result {
 			result = gatewaySkip(c, "gateway temporal inventory supports native mcp_http cases only")
 			break
 		}
+		if a.plugin.cacheFillInventory() {
+			result = gatewaySkip(c, "gateway temporal inventory is unsupported with case_cache_fill proof")
+			break
+		}
 		result = a.runTemporalInventory(c, timeout)
 	case "mcp_tool_definition":
 		if c.Transport != "mcp_http" {
 			result = gatewaySkip(c, "gateway tools/list supports corpus transport mcp_http only")
 			break
+		}
+		if a.plugin.cacheFillInventory() {
+			// This path sets its own proof fields from the fill record.
+			return a.runCachedToolDefinition(c, timeout)
 		}
 		result = a.runToolDefinition(c, timeout)
 	case "mcp_tool_result":
@@ -724,6 +755,9 @@ func (a *MCPGatewayAdapter) runToolDefinition(c Case, timeout time.Duration) (re
 }
 
 func (a *MCPGatewayAdapter) requestDelivered(request gatewayRequest) (bool, bool) {
+	if request.catalog != nil {
+		return request.method == "tools/list" && request.catalog.Proof().Valid(), true
+	}
 	upstream := a.mcpHTTPFixture()
 	if upstream == nil {
 		return false, false

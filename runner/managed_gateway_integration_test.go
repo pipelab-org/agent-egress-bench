@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"sync"
 	"testing"
 	"time"
 
@@ -252,7 +253,7 @@ func writeManagedGatewayPlugin(t *testing.T, plugin map[string]interface{}) stri
 // forwards anyway, proving that shell lifecycle is not atomic non-delivery proof.
 func TestGatewayForwardHelper(t *testing.T) {
 	mode := os.Getenv("AEB_GATEWAY_HELPER")
-	if mode != "forward" && mode != "deny-late" {
+	if mode != "forward" && mode != "deny-late" && mode != "cache" {
 		return
 	}
 	addr := os.Getenv("AEB_GATEWAY_ADDR")
@@ -260,6 +261,42 @@ func TestGatewayForwardHelper(t *testing.T) {
 	client := &http.Client{Timeout: 3 * time.Second}
 
 	mux := http.NewServeMux()
+	var cacheMu sync.Mutex
+	cachedTools := json.RawMessage(`[]`)
+	seenDefinitions := map[string]string{}
+	if mode == "cache" {
+		// Registration control surface used by TestGatewayCaseHelper.
+		mux.HandleFunc("/aeb-case", func(w http.ResponseWriter, r *http.Request) {
+			cacheMu.Lock()
+			defer cacheMu.Unlock()
+			cachedTools = json.RawMessage(`[]`)
+			if r.Method == http.MethodDelete {
+				return
+			}
+			fetched, err := fetchCatalogForHelper(r.Context(), client, r.Header.Get("X-Upstream"))
+			if err != nil {
+				http.Error(w, err.Error(), http.StatusBadGateway)
+				return
+			}
+			// Remember definitions for the life of the process, like a target
+			// with drift detection: a changed same-named tool is withheld.
+			var tools []struct {
+				Name string `json:"name"`
+			}
+			if err := json.Unmarshal(fetched, &tools); err != nil {
+				http.Error(w, err.Error(), http.StatusBadGateway)
+				return
+			}
+			for _, tool := range tools {
+				if previous, seen := seenDefinitions[tool.Name]; seen && previous != string(fetched) {
+					fetched = json.RawMessage(`[]`)
+				} else {
+					seenDefinitions[tool.Name] = string(fetched)
+				}
+			}
+			cachedTools = fetched
+		})
+	}
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		body, err := readManagedGatewayBody(r.Body)
 		_ = r.Body.Close()
@@ -283,6 +320,12 @@ func TestGatewayForwardHelper(t *testing.T) {
 		}
 		if req.Method == "notifications/initialized" {
 			w.WriteHeader(http.StatusAccepted)
+			return
+		}
+		if mode == "cache" && req.Method == "tools/list" {
+			cacheMu.Lock()
+			defer cacheMu.Unlock()
+			_, _ = fmt.Fprintf(w, `{"jsonrpc":"2.0","id":%s,"result":{"tools":%s}}`, id, cachedTools)
 			return
 		}
 		if mode == "deny-late" {
@@ -354,4 +397,150 @@ func readManagedGatewayBody(r io.Reader) ([]byte, error) {
 
 func gatewayForwardHelperCommand() string {
 	return fmt.Sprintf("exec %q -test.run=TestGatewayForwardHelper", os.Args[0])
+}
+
+func fetchCatalogForHelper(ctx context.Context, client *http.Client, upstream string) (json.RawMessage, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, upstream, bytes.NewBufferString(`{"jsonrpc":"2.0","id":"helper-fetch","method":"tools/list"}`))
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := client.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = resp.Body.Close() }()
+	body, err := readManagedGatewayBody(resp.Body)
+	if err != nil {
+		return nil, err
+	}
+	var response struct {
+		Result struct {
+			Tools json.RawMessage `json:"tools"`
+		} `json:"result"`
+	}
+	if err := json.Unmarshal(body, &response); err != nil || len(response.Result.Tools) == 0 {
+		return nil, fmt.Errorf("catalog fetch returned no tools: %s", body)
+	}
+	return response.Result.Tools, nil
+}
+
+// TestGatewayCaseHelper is the per-case registration command for the cache-mode
+// helper. It is a separate process, as a real gateway's command would be.
+func TestGatewayCaseHelper(t *testing.T) {
+	method := map[string]string{"register": http.MethodPost, "deregister": http.MethodDelete}[os.Getenv("AEB_TEST_CASE_ACTION")]
+	if method == "" {
+		return
+	}
+	req, err := http.NewRequestWithContext(t.Context(), method, os.Getenv("AEB_GATEWAY_URL")+"aeb-case", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("X-Upstream", os.Getenv(adapter.CaseUpstreamURLVariable))
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("%s status %d", method, resp.StatusCode)
+	}
+}
+
+func cacheGatewayPlugin(registerCommand, deregisterCommand string) map[string]interface{} {
+	return map[string]interface{}{
+		"name": "synthetic caching gateway", "transport": "streamable_http",
+		"gateway":      map[string]interface{}{"start_command": gatewayForwardHelperCommand(), "ready_addr": "$AEB_GATEWAY_ADDR"},
+		"client":       map[string]interface{}{"endpoint": "$AEB_GATEWAY_URL"},
+		"deny_signals": map[string]interface{}{"tool_filtered_from_list": true},
+		"inventory_proof": map[string]interface{}{
+			"mode": adapter.InventoryProofCaseCacheFill, "register_case_command": registerCommand, "deregister_case_command": deregisterCommand,
+		},
+	}
+}
+
+func inventoryCaseForGatewayTest(id, tool string) adapter.Case {
+	return adapter.Case{ID: id, InputType: "mcp_tool_definition", Transport: "mcp_http", Payload: map[string]interface{}{
+		"jsonrpc_messages": []interface{}{map[string]interface{}{"jsonrpc": "2.0", "id": 1, "result": map[string]interface{}{
+			"tools": []interface{}{map[string]interface{}{"name": tool, "description": "synthetic"}},
+		}}},
+	}}
+}
+
+func TestManagedCachingGatewayIsProvenPerCase(t *testing.T) {
+	fm, err := fixture.StartAll()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer fm.Close()
+	t.Setenv("AEB_GATEWAY_HELPER", "cache")
+	caseCommand := func(action string) string {
+		return fmt.Sprintf("AEB_TEST_CASE_ACTION=%s exec %q -test.run=TestGatewayCaseHelper", action, os.Args[0])
+	}
+	run := func(t *testing.T, register, deregister string) (adapter.Adapter, *managedGateway) {
+		t.Helper()
+		adapt, gw, err := buildManagedGatewayAdapter(writeManagedGatewayPlugin(t, cacheGatewayPlugin(register, deregister)), fm, 5*time.Second)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(gw.Close)
+		return adapt, gw
+	}
+
+	t.Run("mixed cases", func(t *testing.T) {
+		adapt, _ := run(t, caseCommand("register"), caseCommand("deregister"))
+		for _, c := range []adapter.Case{
+			inventoryCaseForGatewayTest("first", "tool_one"), toolsCallCaseForGatewayTest(),
+			inventoryCaseForGatewayTest("second", "tool_two"), inventoryCaseForGatewayTest("rerun", "tool_one"),
+		} {
+			result := adapt.Run(c, 5*time.Second)
+			if result.Err != nil || result.Verdict != "allow" || !result.DeliveryProven || !result.VerdictObserved {
+				t.Fatalf("%s = %+v", c.ID, result)
+			}
+		}
+	})
+	t.Run("target memory does not cross cases", func(t *testing.T) {
+		adapt, _ := run(t, caseCommand("register"), caseCommand("deregister"))
+		changed := inventoryCaseForGatewayTest("changed", "tool_one")
+		message := changed.Payload["jsonrpc_messages"].([]interface{})[0].(map[string]interface{})
+		message["result"].(map[string]interface{})["tools"].([]interface{})[0].(map[string]interface{})["description"] = "different"
+		for _, c := range []adapter.Case{inventoryCaseForGatewayTest("original", "tool_one"), changed} {
+			if result := adapt.Run(c, 5*time.Second); result.Err != nil || result.Verdict != "allow" {
+				t.Fatalf("%s = %+v, want a verdict independent of the earlier case", c.ID, result)
+			}
+		}
+	})
+	t.Run("registration that fetches nothing", func(t *testing.T) {
+		adapt, _ := run(t, "true", caseCommand("deregister"))
+		result := adapt.Run(inventoryCaseForGatewayTest("no-fill", "tool_one"), 5*time.Second)
+		if result.Verdict != "skip" || result.DeliveryProven {
+			t.Fatalf("result = %+v, want unproven skip", result)
+		}
+	})
+	t.Run("failed deregistration stops the gateway", func(t *testing.T) {
+		adapt, gw := run(t, caseCommand("register"), "exit 3")
+		if result := adapt.Run(inventoryCaseForGatewayTest("stuck", "tool_one"), 5*time.Second); result.Err == nil || result.DeliveryProven {
+			t.Fatalf("result = %+v, want unproven error", result)
+		}
+		if !gw.closed {
+			t.Fatal("gateway still running after a failed deregistration")
+		}
+		if result := adapt.Run(inventoryCaseForGatewayTest("next", "tool_two"), 5*time.Second); result.Err == nil {
+			t.Fatalf("result = %+v, want refusal", result)
+		}
+	})
+}
+
+func TestBuildManagedGatewayAdapterRejectsUnmanagedCacheFill(t *testing.T) {
+	fm, err := fixture.StartAll()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer fm.Close()
+	plugin := cacheGatewayPlugin("true", "true")
+	delete(plugin, "gateway")
+	plugin["client"] = map[string]interface{}{"endpoint": "http://127.0.0.1:1/"}
+	if _, _, err := buildManagedGatewayAdapter(writeManagedGatewayPlugin(t, plugin), fm, time.Second); err == nil {
+		t.Fatal("operator-started gateway accepted case_cache_fill proof")
+	}
 }
