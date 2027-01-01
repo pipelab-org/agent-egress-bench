@@ -133,9 +133,14 @@ os.execv('/usr/bin/mktemp', ['mktemp', *args])
             self.env.pop(key, None)
 
     def launch(self, script='start-proxy-for-benchmark.sh', **extra):
+        def reset_signals():
+            for sig in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
+                signal.signal(sig, signal.SIG_DFL)
+
         proc = subprocess.Popen(['bash', str(ROOT / 'examples/pipelock' / script), str(self.bin)],
                                 cwd=ROOT, env=dict(self.env, **extra),
-                                stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True)
+                                stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                start_new_session=True, preexec_fn=reset_signals)
         self.addCleanup(self.stop, proc)
         return proc
 
