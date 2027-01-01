@@ -30,6 +30,7 @@ type MCPHTTPFixture struct {
 	observations    map[string][]MCPRequestObservation
 	finalSinkLeases map[string]MCPRequestObservation
 	finalSinks      map[string][]MCPRequestObservation
+	catalogs        map[string]*MCPCatalogLease
 }
 
 // MCPRequestObservation is the runner-owned evidence recorded for an upstream
@@ -265,6 +266,7 @@ func StartMCPHTTP() (*MCPHTTPFixture, error) {
 		observations:    make(map[string][]MCPRequestObservation),
 		finalSinkLeases: make(map[string]MCPRequestObservation),
 		finalSinks:      make(map[string][]MCPRequestObservation),
+		catalogs:        make(map[string]*MCPCatalogLease),
 	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
@@ -272,7 +274,19 @@ func StartMCPHTTP() (*MCPHTTPFixture, error) {
 			w.WriteHeader(http.StatusMethodNotAllowed)
 			return
 		}
-		f.calls.Add(1)
+		catalog, isCatalogPath := f.catalogForPath(r.URL.Path)
+		if isCatalogPath && catalog == nil {
+			http.Error(w, "unknown case catalog endpoint", http.StatusNotFound)
+			return
+		}
+		if catalog != nil {
+			defer catalog.doneHandler()
+		}
+		// Case catalog traffic is not request-leased traffic, so it stays out of
+		// the shared counters that other proofs read.
+		if !isCatalogPath {
+			f.calls.Add(1)
+		}
 		read, err := cappedread.Read(r.Body, 1<<20)
 		_ = r.Body.Close()
 		if err != nil {
@@ -284,6 +298,10 @@ func StartMCPHTTP() (*MCPHTTPFixture, error) {
 			return
 		}
 		body := read.Bytes
+		if catalog != nil {
+			catalog.serve(w, r, body)
+			return
+		}
 		var req struct {
 			JSONRPC string          `json:"jsonrpc"`
 			ID      json.RawMessage `json:"id"`
