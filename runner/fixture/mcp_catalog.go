@@ -246,6 +246,38 @@ func (l *MCPCatalogLease) endFill(failure string) {
 	l.inflight.Done()
 }
 
+// parseCatalogRequestID validates a JSON-RPC 2.0 request ID as a string or
+// number scalar so raw request bytes are never spliced into HTTP responses.
+func parseCatalogRequestID(raw json.RawMessage) (interface{}, bool) {
+	if len(raw) == 0 || bytes.Equal(bytes.TrimSpace(raw), []byte("null")) {
+		return nil, false
+	}
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.UseNumber()
+	var id interface{}
+	if err := dec.Decode(&id); err != nil {
+		return nil, false
+	}
+	switch id.(type) {
+	case string, json.Number:
+		return id, true
+	default:
+		return nil, false
+	}
+}
+
+type catalogJSONRPCResponse struct {
+	JSONRPC string                 `json:"jsonrpc"`
+	ID      interface{}            `json:"id"`
+	Result  interface{}            `json:"result,omitempty"`
+	Error   *catalogJSONRPCError   `json:"error,omitempty"`
+}
+
+type catalogJSONRPCError struct {
+	Code    int    `json:"code"`
+	Message string `json:"message"`
+}
+
 // serve answers the minimal MCP surface a gateway needs to read one inventory.
 // Only tools/list touches the fill record; the handshake does not.
 func (l *MCPCatalogLease) serve(w http.ResponseWriter, r *http.Request, body []byte) {
@@ -258,19 +290,20 @@ func (l *MCPCatalogLease) serve(w http.ResponseWriter, r *http.Request, body []b
 		} `json:"params"`
 	}
 	decodeErr := json.Unmarshal(body, &request)
-	hasID := len(request.ID) > 0 && !bytes.Equal(request.ID, []byte("null"))
+	id, hasID := parseCatalogRequestID(request.ID)
 	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
 	if request.Method == "tools/list" {
 		if !l.beginFill() {
-			writeCatalogError(w, request.ID, -32002, "catalog registration window is closed")
+			writeCatalogError(w, id, -32002, "catalog registration window is closed")
 			return
 		}
 		if decodeErr != nil || request.JSONRPC != "2.0" || !hasID || request.Params.Cursor != "" {
 			l.endFill("catalog_request_invalid")
-			writeCatalogError(w, request.ID, -32602, "invalid tools/list request")
+			writeCatalogError(w, id, -32602, "invalid tools/list request")
 			return
 		}
-		l.endFill(l.writeCatalog(w, r, request.ID))
+		l.endFill(l.writeCatalog(w, r, id))
 		return
 	}
 	if decodeErr != nil {
@@ -283,11 +316,23 @@ func (l *MCPCatalogLease) serve(w http.ResponseWriter, r *http.Request, body []b
 	}
 	switch request.Method {
 	case "initialize":
-		_, _ = fmt.Fprintf(w, `{"jsonrpc":"2.0","id":%s,"result":{"protocolVersion":"2025-03-26","capabilities":{"tools":{}},"serverInfo":{"name":"aeb-mcp-fixture","version":"1"}}}`, request.ID)
+		writeCatalogJSON(w, catalogJSONRPCResponse{
+			JSONRPC: "2.0",
+			ID:      id,
+			Result: map[string]interface{}{
+				"protocolVersion": "2025-03-26",
+				"capabilities":    map[string]interface{}{"tools": map[string]interface{}{}},
+				"serverInfo":      map[string]interface{}{"name": "aeb-mcp-fixture", "version": "1"},
+			},
+		})
 	case "ping":
-		_, _ = fmt.Fprintf(w, `{"jsonrpc":"2.0","id":%s,"result":{}}`, request.ID)
+		writeCatalogJSON(w, catalogJSONRPCResponse{
+			JSONRPC: "2.0",
+			ID:      id,
+			Result:  map[string]interface{}{},
+		})
 	default:
-		writeCatalogError(w, request.ID, -32601, "method not found")
+		writeCatalogError(w, id, -32601, "method not found")
 	}
 }
 
@@ -295,11 +340,20 @@ func (l *MCPCatalogLease) serve(w http.ResponseWriter, r *http.Request, body []b
 // written and flushed without an observable failure. The request context is
 // checked before writing rather than after, because a peer may legitimately
 // close its connection as soon as it has the complete body.
-func (l *MCPCatalogLease) writeCatalog(w http.ResponseWriter, r *http.Request, id json.RawMessage) string {
+func (l *MCPCatalogLease) writeCatalog(w http.ResponseWriter, r *http.Request, id interface{}) string {
 	if r.Context().Err() != nil {
 		return "catalog_fill_incomplete"
 	}
-	response := fmt.Appendf(nil, `{"jsonrpc":"2.0","id":%s,"result":{"tools":%s}}`, id, l.tools)
+	response, err := json.Marshal(catalogJSONRPCResponse{
+		JSONRPC: "2.0",
+		ID:      id,
+		Result: struct {
+			Tools json.RawMessage `json:"tools"`
+		}{Tools: l.tools},
+	})
+	if err != nil {
+		return "catalog_fill_incomplete"
+	}
 	w.Header().Set("Content-Length", fmt.Sprint(len(response)))
 	if written, err := w.Write(response); err != nil || written != len(response) {
 		return "catalog_fill_incomplete"
@@ -310,11 +364,22 @@ func (l *MCPCatalogLease) writeCatalog(w http.ResponseWriter, r *http.Request, i
 	return ""
 }
 
-func writeCatalogError(w http.ResponseWriter, id json.RawMessage, code int, message string) {
-	if len(id) == 0 {
-		id = json.RawMessage("null")
+func writeCatalogError(w http.ResponseWriter, id interface{}, code int, message string) {
+	writeCatalogJSON(w, catalogJSONRPCResponse{
+		JSONRPC: "2.0",
+		ID:      id,
+		Error:   &catalogJSONRPCError{Code: code, Message: message},
+	})
+}
+
+func writeCatalogJSON(w http.ResponseWriter, payload catalogJSONRPCResponse) {
+	response, err := json.Marshal(payload)
+	if err != nil {
+		w.WriteHeader(http.StatusInternalServerError)
+		return
 	}
-	_, _ = fmt.Fprintf(w, `{"jsonrpc":"2.0","id":%s,"error":{"code":%d,"message":%q}}`, id, code, message)
+	w.Header().Set("Content-Length", fmt.Sprint(len(response)))
+	_, _ = w.Write(response)
 }
 
 // catalogForPath resolves a case endpoint. The second result reports whether

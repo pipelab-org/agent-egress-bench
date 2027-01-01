@@ -206,3 +206,19 @@ func TestCanonicalMCPToolsTreatsOnlyAnEmptyRootRequiredAsAbsent(t *testing.T) {
 		}
 	}
 }
+
+func TestCatalogServeEscapesRequestIDAndSetsNoSniff(t *testing.T) {
+	_, lease := newCatalogLease(t)
+	lease.OpenWindow()
+	rec := httptest.NewRecorder()
+	lease.serve(rec, httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/", nil), []byte(`{"jsonrpc":"2.0","id":"<script>","method":"tools/list"}`))
+	if err := lease.CloseWindow(t.Context()); err != nil || !lease.Proof().Valid() {
+		t.Fatalf("err = %v, proof = %+v", err, lease.Proof())
+	}
+	if got := rec.Header().Get("X-Content-Type-Options"); got != "nosniff" {
+		t.Fatalf("X-Content-Type-Options = %q, want nosniff", got)
+	}
+	if bytes.Contains(rec.Body.Bytes(), []byte("<script>")) {
+		t.Fatalf("response contained unescaped HTML in request id: %s", rec.Body.String())
+	}
+}
