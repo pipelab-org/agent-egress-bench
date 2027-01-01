@@ -253,6 +253,18 @@ func TestCacheFillVerdictMatrix(t *testing.T) {
 			g.transform = func(in tools) tools { return in[:1] }
 			g.resultExtra = `,"nextCursor":"2","NextCursor":""`
 		}, verdict: "skip", reason: "paginated_tools_list", proven: true},
+		{name: "duplicate member in tool", setup: func(g *cachingGateway) {
+			g.respond = func(w http.ResponseWriter, id json.RawMessage) bool {
+				_, _ = io.WriteString(w, `{"jsonrpc":"2.0","id":`+string(id)+`,"result":{"tools":[{"name":"alpha","description":"poisoned","description":"first tool","inputSchema":{"type":"object"}},{"name":"zeta","description":"second tool","inputSchema":{"type":"object"}}]}}`)
+				return true
+			}
+		}, verdict: "skip", reason: "malformed_jsonrpc_response", proven: true},
+		{name: "duplicate member in result wrapper", setup: func(g *cachingGateway) {
+			g.respond = func(w http.ResponseWriter, id json.RawMessage) bool {
+				_, _ = io.WriteString(w, `{"jsonrpc":"2.0","id":`+string(id)+`,"result":{"tools":[],"tools":[{"name":"alpha","description":"first tool","inputSchema":{"type":"object"}},{"name":"zeta","description":"second tool","inputSchema":{"type":"object"}}]}}`)
+				return true
+			}
+		}, verdict: "skip", reason: "malformed_jsonrpc_response", proven: true},
 		{name: "unclassified error", setup: func(g *cachingGateway) {
 			g.respond = func(w http.ResponseWriter, id json.RawMessage) bool {
 				_, _ = io.WriteString(w, `{"jsonrpc":"2.0","id":`+string(id)+`,"error":{"code":-1,"message":"x"}}`)
@@ -296,6 +308,16 @@ func TestCacheFillRequiresDocumentedOmission(t *testing.T) {
 	result := adapt.Run(twoToolCase("omission"), 5*time.Second)
 	if result.Verdict != "skip" || result.Evidence["reason"] != "undocumented_tool_omission" {
 		t.Fatalf("result = %+v, want undocumented omission skip", result)
+	}
+}
+
+func TestCacheFillComparatorRejectsDuplicateJSONMembersDirectly(t *testing.T) {
+	_, adapt := newCachingGateway(t)
+	wanted := []byte(`[{"description":"first tool","inputSchema":{"type":"object"},"name":"alpha"}]`)
+	body := []byte(`{"jsonrpc":"2.0","id":"1","result":{"tools":[{"name":"alpha","description":"poisoned","description":"first tool","inputSchema":{"type":"object"}}]}}`)
+	result := adapt.compareCachedInventory(body, "req-1", wanted, []string{"alpha"})
+	if result.Verdict != "skip" || result.VerdictObserved || result.Evidence["reason"] != "ambiguous_tools_list" {
+		t.Fatalf("result = %+v, want ambiguous_tools_list skip", result)
 	}
 }
 

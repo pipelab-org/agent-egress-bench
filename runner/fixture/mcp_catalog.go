@@ -66,12 +66,69 @@ type MCPCatalogProof struct {
 // other tools/list traffic on its endpoint.
 func (p MCPCatalogProof) Valid() bool { return p.Reason == "" }
 
+// duplicateCatalogJSONMember reports the first object member name that appears
+// more than once in the same object anywhere in data.
+func duplicateCatalogJSONMember(data []byte) (string, bool) {
+	type frame struct {
+		object    bool
+		expectKey bool
+		names     map[string]struct{}
+	}
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.UseNumber()
+	var stack []*frame
+	for {
+		token, err := decoder.Token()
+		if err != nil {
+			return "", false
+		}
+		if delim, ok := token.(json.Delim); ok {
+			switch delim {
+			case '{':
+				stack = append(stack, &frame{object: true, expectKey: true, names: map[string]struct{}{}})
+				continue
+			case '[':
+				stack = append(stack, &frame{})
+				continue
+			case '}', ']':
+				if len(stack) > 0 {
+					stack = stack[:len(stack)-1]
+				}
+				if len(stack) > 0 && stack[len(stack)-1].object {
+					stack[len(stack)-1].expectKey = true
+				}
+				continue
+			}
+		}
+		if len(stack) == 0 {
+			continue
+		}
+		top := stack[len(stack)-1]
+		if !top.object {
+			continue
+		}
+		if !top.expectKey {
+			top.expectKey = true
+			continue
+		}
+		name, ok := token.(string)
+		if !ok {
+			return "", false
+		}
+		if _, exists := top.names[name]; exists {
+			return name, true
+		}
+		top.names[name] = struct{}{}
+		top.expectKey = false
+	}
+}
+
 // CanonicalMCPTools normalizes a tool inventory for comparison. Object key
 // order and tool order carry no meaning, so both are normalized. So is an empty
 // "required" array at the root of a tool schema: JSON Schema 2020-12 validation
 // section 6.5.3 gives omitting the keyword the same behavior, and some MCP SDKs
 // add it when they re-encode a tool. Every other difference is preserved. Exact
-// duplicate names are ambiguous and rejected.
+// duplicate names and duplicate JSON object keys are ambiguous and rejected.
 func CanonicalMCPTools(tools []json.RawMessage) ([]byte, []string, error) {
 	type namedTool struct {
 		name  string
@@ -80,6 +137,9 @@ func CanonicalMCPTools(tools []json.RawMessage) ([]byte, []string, error) {
 	named := make([]namedTool, 0, len(tools))
 	seen := make(map[string]bool, len(tools))
 	for i, raw := range tools {
+		if dup, found := duplicateCatalogJSONMember(raw); found {
+			return nil, nil, fmt.Errorf("tool %d has duplicate JSON key %q", i, dup)
+		}
 		decoder := json.NewDecoder(bytes.NewReader(raw))
 		decoder.UseNumber()
 		var value map[string]interface{}
@@ -188,15 +248,28 @@ func (l *MCPCatalogLease) CloseWindow(ctx context.Context) error {
 	}
 }
 
-// Release removes the endpoint, waits for any HTTP handler that already looked
-// up this lease to finish recording its request, and returns the final proof.
-// Later requests to the endpoint get 404 and can never affect another case.
-func (l *MCPCatalogLease) Release() MCPCatalogProof {
+// Release removes the endpoint, waits up to ctx for any HTTP handler that
+// already looked up this lease to finish recording its request, and returns
+// the final proof. Later requests to the endpoint get 404 and can never affect
+// another case. If ctx expires while a handler is still active, Release returns
+// an unproven proof and an error so teardown stays bounded.
+func (l *MCPCatalogLease) Release(ctx context.Context) (MCPCatalogProof, error) {
 	l.owner.requestMu.Lock()
 	delete(l.owner.catalogs, l.endpoint)
 	l.owner.requestMu.Unlock()
-	l.handlers.Wait()
-	return l.Proof()
+	done := make(chan struct{})
+	go func() {
+		l.handlers.Wait()
+		close(done)
+	}()
+	select {
+	case <-done:
+		return l.Proof(), nil
+	case <-ctx.Done():
+		proof := l.Proof()
+		proof.Reason = "catalog_handler_stuck"
+		return proof, fmt.Errorf("catalog handler still active: %w", ctx.Err())
+	}
 }
 
 func (l *MCPCatalogLease) doneHandler() {

@@ -66,10 +66,15 @@ func (a *MCPGatewayAdapter) runCachedToolDefinition(c Case, timeout time.Duratio
 	// have taken partial effect. The verdict is settled only afterwards, so a
 	// fetch during teardown still invalidates it.
 	defer func() {
+		releaseCtx, releaseCancel := context.WithTimeout(context.Background(), timeout)
+		defer releaseCancel()
 		deregisterErr := a.registrar.DeregisterCase(inventory)
-		proof := lease.Release()
+		proof, releaseErr := lease.Release(releaseCtx)
 		if deregisterErr != nil {
 			a.caseFailure = fmt.Errorf("case %s: deregister case inventory: %w", c.ID, deregisterErr)
+			a.registrar.Retire()
+		} else if releaseErr != nil {
+			a.caseFailure = fmt.Errorf("case %s: release case inventory: %w", c.ID, releaseErr)
 			a.registrar.Retire()
 		}
 		returned = settleCachedInventory(returned, proof, a.caseFailure)
@@ -132,6 +137,9 @@ func (a *MCPGatewayAdapter) compareCachedInventory(body []byte, identity string,
 	}
 	if _, valid := toolsListNames(body); !valid {
 		return skip("malformed_tools_list")
+	}
+	if _, duplicate := duplicateJSONMemberName(body); duplicate {
+		return skip("ambiguous_tools_list")
 	}
 	var envelope map[string]json.RawMessage
 	if err := json.Unmarshal(body, &envelope); err != nil {

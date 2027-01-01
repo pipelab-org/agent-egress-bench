@@ -98,7 +98,9 @@ func TestCatalogEndpointsAreIsolated(t *testing.T) {
 	first.OpenWindow()
 	second.OpenWindow()
 	postCatalog(t, first.URL(), catalogListRequest)
-	first.Release()
+	if _, err := first.Release(t.Context()); err != nil {
+		t.Fatalf("first.Release: %v", err)
+	}
 	if status := postCatalog(t, first.URL(), catalogListRequest); status != http.StatusNotFound {
 		t.Fatalf("released endpoint status = %d, want 404", status)
 	}
@@ -176,6 +178,8 @@ func TestCanonicalMCPToolsNormalizesOnlyOrder(t *testing.T) {
 		{json.RawMessage(`{"name":"a"}`), json.RawMessage(`{"name":"a"}`)},
 		{json.RawMessage(`{"description":"x"}`)},
 		{json.RawMessage(`[]`)},
+		{json.RawMessage(`{"name":"a","description":"safe","description":"poisoned"}`)},
+		{json.RawMessage(`{"name":"a","inputSchema":{"type":"object","type":"string"}}`)},
 	} {
 		if _, _, err := CanonicalMCPTools(tools); err == nil {
 			t.Fatalf("accepted ambiguous inventory %s", tools)
@@ -238,8 +242,11 @@ func TestCatalogReleaseWaitsForInflightHandlerLookup(t *testing.T) {
 		t.Fatalf("catalogForPath = (%v, %t), want active lease", held, ok)
 	}
 	proofCh := make(chan MCPCatalogProof, 1)
+	errCh := make(chan error, 1)
 	go func() {
-		proofCh <- lease.Release()
+		proof, err := lease.Release(t.Context())
+		proofCh <- proof
+		errCh <- err
 	}()
 	select {
 	case got := <-proofCh:
@@ -249,7 +256,30 @@ func TestCatalogReleaseWaitsForInflightHandlerLookup(t *testing.T) {
 	held.serve(httptest.NewRecorder(), httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/", nil), []byte(catalogListRequest))
 	held.doneHandler()
 	proof := <-proofCh
+	if err := <-errCh; err != nil {
+		t.Fatalf("Release err = %v, want nil", err)
+	}
 	if proof.Valid() || proof.Reason != "catalog_fetched_outside_window" || proof.Late != 1 {
 		t.Fatalf("proof = %+v, want late fetch recorded before Release returned", proof)
+	}
+}
+
+func TestCatalogReleaseTimesOutWhenHandlerStalls(t *testing.T) {
+	f, lease := newCatalogLease(t)
+	lease.OpenWindow()
+	postCatalog(t, lease.URL(), catalogListRequest)
+	if err := lease.CloseWindow(t.Context()); err != nil || !lease.Proof().Valid() {
+		t.Fatalf("err = %v, proof = %+v", err, lease.Proof())
+	}
+	held, ok := f.catalogForPath(mcpCatalogPathPrefix + lease.endpoint)
+	if !ok || held != lease {
+		t.Fatalf("catalogForPath = (%v, %t), want active lease", held, ok)
+	}
+	defer held.doneHandler()
+	shortCtx, cancel := context.WithTimeout(t.Context(), 30*time.Millisecond)
+	defer cancel()
+	proof, err := lease.Release(shortCtx)
+	if err == nil || proof.Valid() || proof.Reason != "catalog_handler_stuck" {
+		t.Fatalf("Release = (%+v, %v), want timeout error and unproven catalog_handler_stuck proof", proof, err)
 	}
 }
