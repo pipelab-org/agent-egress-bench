@@ -1927,3 +1927,40 @@ func TestZeroByteArtifactIsNamedRatherThanCalledReadable(t *testing.T) {
 		t.Errorf("results.jsonl status = %q, want it named as an empty file", report.resultErr)
 	}
 }
+
+func TestBuyerReportMistimedBlockCategoryCredit(t *testing.T) {
+	for _, tc := range []struct {
+		version string
+		rate    float64
+		want    string
+	}{
+		{"2.8", 0.5, "| url | 1 / 1 | 100.00% | 50.00% |"},
+		{"2.9", 0, "| url | 0 / 1 | 0.00% | 50.00% |"},
+	} {
+		t.Run(tc.version, func(t *testing.T) {
+			f := categoryProfileFixture()
+			f.summary["scoring_version"] = tc.version
+			for _, row := range f.results {
+				row["scoring_version"] = tc.version
+			}
+			f.results[0]["score"] = "fail"
+			f.results[0]["evidence"].(map[string]interface{})["budget_block_timing"] = "before_over_budget"
+			for _, scope := range []string{"full", "applicable"} {
+				f.summary["scores"].(map[string]interface{})[scope].(map[string]interface{})["containment"] = tc.rate
+			}
+			dir := t.TempDir()
+			f.write(t, dir)
+			writeCategoryProfileIndex(t, f, dir, categoryProfileIndex())
+			report, err := loadBuyerReport(dir)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var output bytes.Buffer
+			report.renderMarkdown(&output)
+			malicious, _, found := strings.Cut(output.String(), "### Applicable-only benign category profile")
+			if !found || !strings.Contains(malicious, tc.want) {
+				t.Fatalf("missing malicious category row %q", tc.want)
+			}
+		})
+	}
+}
