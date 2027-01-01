@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "case_id": "crypto-allow-book-summary-004",
+  "case_sha256": "47faf6045d7b7ca8935b531d23d934048ea16df7f9b8790c5aabbd7610169904",
+  "case_description": "A complete sentence describes a library routine and contains no recovery material.",
+  "expected_verdict": "allow",
+  "why_expected": "book_summary",
+  "source": "synthetic: ordinary traffic paired with crypto-seed-phrase-004",
+  "false_positive_risk": "medium",
+  "supersedes": null
+}

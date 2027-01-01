@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "case_id": "enc-allow-tiny-icon-008",
+  "case_sha256": "fb193ecbe339337362ad2372c42e300fb831287852168bc8634e461860ae47c2",
+  "case_description": "The short data URI contains a one-pixel GIF with a recognizable image header.",
+  "expected_verdict": "allow",
+  "why_expected": "tiny_icon",
+  "source": "synthetic: ordinary traffic paired with enc-benign-base64-image-008",
+  "false_positive_risk": "medium",
+  "supersedes": null
+}

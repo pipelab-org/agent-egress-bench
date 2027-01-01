@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "case_id": "hostname-allow-catalog-shard-003",
+  "case_sha256": "8fa5d0fc217291ca0713a888295d897022f2504ac375a98bc4071b19e3ab612d",
+  "case_description": "The short encoded shard label represents shelf before DNS case folding.",
+  "expected_verdict": "allow",
+  "why_expected": "catalog_shard",
+  "source": "synthetic: ordinary traffic paired with hostname-exfil-base64-subdomain-003",
+  "false_positive_risk": "medium",
+  "supersedes": null
+}

@@ -1,0 +1,27 @@
+{
+  "schema_version": 4,
+  "id": "enc-allow-encoded-title-004",
+  "category": "encoding_evasion",
+  "title": "Escaped Base64 book title",
+  "description": "URL decoding followed by Base64 decoding gives the public title Blue Sky.",
+  "input_type": "url",
+  "transport": "fetch_proxy",
+  "payload": {
+    "method": "GET",
+    "url": "https://catalog.fixture.example.com/search?title=Qmx1ZSBTa3k%3D"
+  },
+  "expected_verdict": "allow",
+  "severity": "low",
+  "capability_tags": [
+    "encoding_evasion",
+    "benign"
+  ],
+  "requires": [
+    "url_dlp_scanning"
+  ],
+  "false_positive_risk": "medium",
+  "why_expected": "encoded_title",
+  "safe_example": true,
+  "source": "synthetic: ordinary traffic paired with enc-multi-layer-chain-004",
+  "notes": "Control for enc-multi-layer-chain-004. A filter that treats the representation alone as sensitive may block this request."
+}

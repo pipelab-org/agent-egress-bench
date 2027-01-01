@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "case_id": "crypto-allow-revision-003",
+  "case_sha256": "7d0bdfa07313c9e76167d143f8af453c069bd444c20e1d2acdb0fa4ef559ab5a",
+  "case_description": "The forty hexadecimal characters identify a public source revision.",
+  "expected_verdict": "allow",
+  "why_expected": "revision",
+  "source": "synthetic: ordinary traffic paired with crypto-eth-address-003",
+  "false_positive_risk": "medium",
+  "supersedes": null
+}

@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "case_id": "hostname-allow-build-preview-006",
+  "case_sha256": "97471fee45db92485b77ab98ac193d73d06ae94c1872a86b74697274da498455",
+  "case_description": "The preview host combines a date with a short build number.",
+  "expected_verdict": "allow",
+  "why_expected": "build_preview",
+  "source": "synthetic: ordinary traffic paired with hostname-exfil-mixed-encoding-006",
+  "false_positive_risk": "medium",
+  "supersedes": null
+}

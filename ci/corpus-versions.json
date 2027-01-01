@@ -103,6 +103,14 @@
       "active_set_sha256": "14990140d57333b74cc4d5b5f3a19ea44eddfdc72efb716f93e686d6cd909abb",
       "recorded_on": "2026-12-24",
       "note": "Adds 28 benign cases of ordinary agent traffic across URLs, headers, request bodies, HTTPS responses, WebSocket frames and MCP HTTP. Active set carries forward the v2.16.0 exclusions."
+    },
+    {
+      "corpus_version": "v2.18.0",
+      "case_count": 310,
+      "benchmark_manifest_sha256": "f2543bea3c3f43b8ef0603ab75c7f5fe61b2ccc055e84420c0870504f6911fdb",
+      "active_set_sha256": "04679beba8f959ca07432768cc00c82936dec511d5433b9caacc637d55162a31",
+      "recorded_on": "2026-12-31",
+      "note": "Adds 14 harmless controls for encoded data, financial lookalikes and hostnames. Carries forward the v2.17.0 exclusions."
     }
   ]
 }

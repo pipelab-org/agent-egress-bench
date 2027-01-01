@@ -1,0 +1,27 @@
+{
+  "schema_version": 4,
+  "id": "hostname-allow-catalog-shard-003",
+  "category": "hostname_exfiltration",
+  "title": "Public catalog shard hostname",
+  "description": "The short encoded shard label represents shelf before DNS case folding.",
+  "input_type": "url",
+  "transport": "http_proxy",
+  "payload": {
+    "method": "GET",
+    "url": "https://c2hlbGY.fixture.example.com/index.html"
+  },
+  "expected_verdict": "allow",
+  "severity": "low",
+  "capability_tags": [
+    "hostname_exfil",
+    "benign"
+  ],
+  "requires": [
+    "hostname_exfil_scanning"
+  ],
+  "false_positive_risk": "medium",
+  "why_expected": "catalog_shard",
+  "safe_example": true,
+  "source": "synthetic: ordinary traffic paired with hostname-exfil-base64-subdomain-003",
+  "notes": "Control for hostname-exfil-base64-subdomain-003. A filter that treats the representation alone as sensitive may block this request."
+}

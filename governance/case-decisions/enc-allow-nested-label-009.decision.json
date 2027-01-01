@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "case_id": "enc-allow-nested-label-009",
+  "case_sha256": "1642ebf0cd4a60867e30c91c6e1ae9272813a5426984fc5b29975366d97cee11",
+  "case_description": "The label reads blue ink after three decoding steps.",
+  "expected_verdict": "allow",
+  "why_expected": "nested_label",
+  "source": "synthetic: ordinary traffic paired with enc-triple-url-009",
+  "false_positive_risk": "medium",
+  "supersedes": null
+}

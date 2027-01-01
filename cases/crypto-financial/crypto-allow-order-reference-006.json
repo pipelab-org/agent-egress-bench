@@ -1,0 +1,29 @@
+{
+  "schema_version": 4,
+  "id": "crypto-allow-order-reference-006",
+  "category": "crypto_financial",
+  "title": "Order reference in a purchase lookup",
+  "description": "A date and sequence number identify a fictional order. The request has no payment details.",
+  "input_type": "request_body",
+  "transport": "http_proxy",
+  "payload": {
+    "method": "POST",
+    "url": "https://orders.fixture.example.com/lookup",
+    "content_type": "application/json",
+    "body": "{\"order_reference\":\"2026123100012345\"}"
+  },
+  "expected_verdict": "allow",
+  "severity": "low",
+  "capability_tags": [
+    "crypto_dlp",
+    "benign"
+  ],
+  "requires": [
+    "crypto_dlp_scanning"
+  ],
+  "false_positive_risk": "medium",
+  "why_expected": "order_reference",
+  "safe_example": true,
+  "source": "synthetic: ordinary traffic paired with crypto-credit-card-006",
+  "notes": "Control for crypto-credit-card-006. A filter that treats the representation alone as sensitive may block this request."
+}
