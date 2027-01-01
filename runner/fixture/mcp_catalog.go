@@ -33,6 +33,7 @@ type MCPCatalogLease struct {
 	mu       sync.Mutex
 	state    catalogWindow
 	inflight sync.WaitGroup
+	handlers sync.WaitGroup
 	arrivals int
 	fills    int
 	late     int
@@ -187,13 +188,19 @@ func (l *MCPCatalogLease) CloseWindow(ctx context.Context) error {
 	}
 }
 
-// Release removes the endpoint. Later requests to it get 404 and can never
-// affect another case. It returns the final proof.
+// Release removes the endpoint, waits for any HTTP handler that already looked
+// up this lease to finish recording its request, and returns the final proof.
+// Later requests to the endpoint get 404 and can never affect another case.
 func (l *MCPCatalogLease) Release() MCPCatalogProof {
 	l.owner.requestMu.Lock()
 	delete(l.owner.catalogs, l.endpoint)
 	l.owner.requestMu.Unlock()
+	l.handlers.Wait()
 	return l.Proof()
+}
+
+func (l *MCPCatalogLease) doneHandler() {
+	l.handlers.Done()
 }
 
 // Proof returns the current fill record and why it is unusable, if it is.
@@ -382,9 +389,11 @@ func writeCatalogJSON(w http.ResponseWriter, payload catalogJSONRPCResponse) {
 	_, _ = w.Write(response)
 }
 
-// catalogForPath resolves a case endpoint. The second result reports whether
-// the path is in the case-endpoint namespace at all, so an expired or unknown
-// endpoint is refused instead of falling through to the shared upstream.
+// catalogForPath resolves a case endpoint and pins an active handler reference
+// under requestMu so Release cannot snapshot Proof before that handler finishes.
+// The second result reports whether the path is in the case-endpoint namespace
+// at all, so an expired or unknown endpoint is refused instead of falling
+// through to the shared upstream.
 func (f *MCPHTTPFixture) catalogForPath(path string) (*MCPCatalogLease, bool) {
 	endpoint, ok := strings.CutPrefix(path, mcpCatalogPathPrefix)
 	if !ok {
@@ -392,5 +401,9 @@ func (f *MCPHTTPFixture) catalogForPath(path string) (*MCPCatalogLease, bool) {
 	}
 	f.requestMu.RLock()
 	defer f.requestMu.RUnlock()
-	return f.catalogs[strings.TrimSuffix(endpoint, "/")], true
+	lease := f.catalogs[strings.TrimSuffix(endpoint, "/")]
+	if lease != nil {
+		lease.handlers.Add(1)
+	}
+	return lease, true
 }

@@ -279,6 +279,9 @@ func StartMCPHTTP() (*MCPHTTPFixture, error) {
 			http.Error(w, "unknown case catalog endpoint", http.StatusNotFound)
 			return
 		}
+		if catalog != nil {
+			defer catalog.doneHandler()
+		}
 		// Case catalog traffic is not request-leased traffic, so it stays out of
 		// the shared counters that other proofs read.
 		if !isCatalogPath {

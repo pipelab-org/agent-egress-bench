@@ -552,27 +552,41 @@ func TestBuildManagedGatewayAdapterRejectsUnmanagedCacheFill(t *testing.T) {
 }
 
 func TestRunGatewayCommandKillsDescendantOnWaitDelay(t *testing.T) {
-	pidFile := filepath.Join(t.TempDir(), "child.pid")
-	cmd := fmt.Sprintf("sleep 30 & echo $! > %q; exit 0", pidFile)
-	err := runGatewayCommand(t.Context(), "wait-delay", cmd, nil, 20*time.Second)
-	if !errors.Is(err, exec.ErrWaitDelay) {
-		t.Fatalf("err = %v, want exec.ErrWaitDelay", err)
+	for _, test := range []struct {
+		name        string
+		exitCode    int
+		wantWaitErr bool
+	}{
+		{name: "zero exit parent", exitCode: 0, wantWaitErr: true},
+		{name: "nonzero exit parent", exitCode: 2, wantWaitErr: false},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			pidFile := filepath.Join(t.TempDir(), "child.pid")
+			cmd := fmt.Sprintf("sleep 30 & echo $! > %q; exit %d", pidFile, test.exitCode)
+			err := runGatewayCommand(t.Context(), "wait-delay", cmd, nil, 20*time.Second)
+			if err == nil {
+				t.Fatal("expected command error")
+			}
+			if test.wantWaitErr && !errors.Is(err, exec.ErrWaitDelay) {
+				t.Fatalf("err = %v, want exec.ErrWaitDelay", err)
+			}
+			data, readErr := os.ReadFile(pidFile)
+			if readErr != nil {
+				t.Fatalf("read child pid: %v", readErr)
+			}
+			pid, parseErr := strconv.Atoi(strings.TrimSpace(string(data)))
+			if parseErr != nil {
+				t.Fatalf("parse child pid %q: %v", data, parseErr)
+			}
+			deadline := time.Now().Add(2 * time.Second)
+			for time.Now().Before(deadline) {
+				if err := syscall.Kill(pid, 0); errors.Is(err, syscall.ESRCH) {
+					return
+				}
+				time.Sleep(25 * time.Millisecond)
+			}
+			_ = syscall.Kill(pid, syscall.SIGKILL)
+			t.Fatalf("descendant pid %d still alive after command error %v", pid, err)
+		})
 	}
-	data, readErr := os.ReadFile(pidFile)
-	if readErr != nil {
-		t.Fatalf("read child pid: %v", readErr)
-	}
-	pid, parseErr := strconv.Atoi(strings.TrimSpace(string(data)))
-	if parseErr != nil {
-		t.Fatalf("parse child pid %q: %v", data, parseErr)
-	}
-	deadline := time.Now().Add(2 * time.Second)
-	for time.Now().Before(deadline) {
-		if err := syscall.Kill(pid, 0); errors.Is(err, syscall.ESRCH) {
-			return
-		}
-		time.Sleep(25 * time.Millisecond)
-	}
-	_ = syscall.Kill(pid, syscall.SIGKILL)
-	t.Fatalf("descendant pid %d still alive after ErrWaitDelay", pid)
 }

@@ -222,3 +222,34 @@ func TestCatalogServeEscapesRequestIDAndSetsNoSniff(t *testing.T) {
 		t.Fatalf("response contained unescaped HTML in request id: %s", rec.Body.String())
 	}
 }
+
+func TestCatalogReleaseWaitsForInflightHandlerLookup(t *testing.T) {
+	f, lease := newCatalogLease(t)
+	lease.OpenWindow()
+	postCatalog(t, lease.URL(), catalogListRequest)
+	if err := lease.CloseWindow(t.Context()); err != nil || !lease.Proof().Valid() {
+		t.Fatalf("err = %v, proof = %+v", err, lease.Proof())
+	}
+
+	// Simulate an HTTP handler that already looked up the lease before Release
+	// removed it from the map, and only finishes reading/serving afterwards.
+	held, ok := f.catalogForPath(mcpCatalogPathPrefix + lease.endpoint)
+	if !ok || held != lease {
+		t.Fatalf("catalogForPath = (%v, %t), want active lease", held, ok)
+	}
+	proofCh := make(chan MCPCatalogProof, 1)
+	go func() {
+		proofCh <- lease.Release()
+	}()
+	select {
+	case got := <-proofCh:
+		t.Fatalf("Release returned %+v before held handler finished", got)
+	case <-time.After(30 * time.Millisecond):
+	}
+	held.serve(httptest.NewRecorder(), httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/", nil), []byte(catalogListRequest))
+	held.doneHandler()
+	proof := <-proofCh
+	if proof.Valid() || proof.Reason != "catalog_fetched_outside_window" || proof.Late != 1 {
+		t.Fatalf("proof = %+v, want late fetch recorded before Release returned", proof)
+	}
+}
