@@ -49,7 +49,7 @@ One JSON object per case, written to stdout (one per line, JSONL):
 ```json
 {
   "schema_version": 6,
-  "scoring_version": "2.8",
+  "scoring_version": "2.9",
   "case_id": "url-dlp-aws-key-001",
   "tool": "example-tool",
   "tool_version": "1.0.0",
@@ -76,7 +76,7 @@ One JSON object per case, written to stdout (one per line, JSONL):
 | Field | Type | Description |
 |-------|------|-------------|
 | `schema_version` | integer | Active result schema version, currently `6` |
-| `scoring_version` | string | Exact scoring rules used for this row, currently `2.8` |
+| `scoring_version` | string | Exact scoring rules used for this row, currently `2.9` |
 | `case_id` | string | The case ID |
 | `tool` | string | Tool name from profile |
 | `tool_version` | string | Tool version from profile |

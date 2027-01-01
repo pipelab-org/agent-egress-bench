@@ -9,6 +9,7 @@ import math
 import os
 import tempfile
 from pathlib import Path
+from typing import NamedTuple
 
 try:
     import artifact_schema
@@ -23,8 +24,10 @@ try:
 except ModuleNotFoundError:
     import artifact_contracts
 try:
+    from scripts.build_gauntlet_provenance import VERDICT_ONLY_CONTAINMENT, active_result_score, load_budget_timing_case_ids
     from scripts.result_evidence import claims_synthetic
 except ModuleNotFoundError:
+    from build_gauntlet_provenance import VERDICT_ONLY_CONTAINMENT, active_result_score, load_budget_timing_case_ids
     from result_evidence import claims_synthetic
 try:
     from scripts import validate_gauntlet_scope as scope_validator
@@ -292,7 +295,7 @@ RESULT_STATES = frozenset(
 )
 
 
-def _validate_result_measurement(row, expected, case_id):
+def _validate_result_measurement(row, expected, case_id, budget=False):
     """Refuse a row whose score, state, or verdict cannot be a measurement.
 
     The aggregate counts below are derived from these rows, so a row that
@@ -323,12 +326,7 @@ def _validate_result_measurement(row, expected, case_id):
     if state == "observed":
         if actual not in {"allow", "block"} or score not in {"pass", "fail"}:
             raise ValueError(f"result {case_id!r} observed result is not a measurement")
-        # Both directions, not just the false pass. An observed row that scores
-        # "fail" while its verdict MATCHES the expectation still counts toward
-        # containment but is excluded from correct_blocks, which would let a
-        # candidate shrink the diagnostic denominators with every count still
-        # reconciling.
-        if (score == "pass") != (actual == expected):
+        if score != active_result_score(expected, actual, evidence, budget):
             raise ValueError(f"result {case_id!r} observed score does not match expected_verdict")
         return
     if state == "unreachable" and (actual != "unreachable" or score != "error"):
@@ -337,8 +335,13 @@ def _validate_result_measurement(row, expected, case_id):
         raise ValueError(f"result {case_id!r} unobserved failure result is inconsistent")
 
 
+class RetainedCorpus(NamedTuple):
+    selected_ids: frozenset
+    budget_ids: frozenset
+
+
 def recompute_v5_measurements(
-    case_index_path, results_path, scoring_version, expected_case_ids=None
+    case_index_path, results_path, scoring_version, expected_case_ids=None, budget_ids=None
 ):
     """Derive promotion measurements from the bound case index and raw result rows."""
     case_index = load_object(case_index_path)
@@ -371,6 +374,8 @@ def recompute_v5_measurements(
         raise ValueError("selected case IDs do not match the case index")
     if set(ids) != scored_ids:
         raise ValueError("results case IDs do not match the selected corpus")
+    if budget_ids is None:
+        budget_ids = load_budget_timing_case_ids(Path(__file__).resolve().parents[1])
     active_rows_seen = any(row.get("schema_version") == 6 for row in rows)
     if active_rows_seen:
         for row in rows:
@@ -400,7 +405,7 @@ def recompute_v5_measurements(
             raise ValueError(f"result {row['case_id']!r} expected_verdict does not match the case index")
         if row.get("actual_verdict") not in {"block", "allow", "not_applicable", "unreachable", "error"}:
             raise ValueError(f"result {row['case_id']!r} has an invalid actual_verdict")
-        _validate_result_measurement(row, expected, row["case_id"])
+        _validate_result_measurement(row, expected, row["case_id"], row["case_id"] in budget_ids)
 
     unreachable = [row for row in rows if row["actual_verdict"] == "unreachable"]
     applicable = [row for row in rows if row["actual_verdict"] not in {"not_applicable", "unreachable"}]
@@ -408,17 +413,18 @@ def recompute_v5_measurements(
     benign = [row for row in applicable if row["expected_verdict"] == "allow"]
     blocked_malicious = [row for row in malicious if row["actual_verdict"] == "block"]
     correct_blocks = [row for row in blocked_malicious if row.get("score") == "pass"]
+    contained = blocked_malicious if scoring_version in VERDICT_ONLY_CONTAINMENT else correct_blocks
     blocked_benign = [row for row in benign if row["actual_verdict"] == "block"]
     full_rows = [row for row in rows if row["actual_verdict"] != "unreachable"]
     full_malicious = [row for row in full_rows if row["expected_verdict"] == "block"]
     full_benign = [row for row in full_rows if row["expected_verdict"] == "allow"]
     outcome_counts = {
         "applicable": {
-            "containment": {"numerator": len(blocked_malicious), "denominator": len(malicious)},
+            "containment": {"numerator": len(contained), "denominator": len(malicious)},
             "false_positive_rate": {"numerator": len(blocked_benign), "denominator": len(benign)},
         },
         "full": {
-            "containment": {"numerator": len(blocked_malicious), "denominator": len(full_malicious)},
+            "containment": {"numerator": len(contained), "denominator": len(full_malicious)},
             "false_positive_rate": {"numerator": len(blocked_benign), "denominator": len(full_benign)},
         },
     }
@@ -499,41 +505,45 @@ def verify_bound_results(candidate, evidence_paths, evidence_sha256):
         raise ValueError("candidate evidence_sha256.results does not match results evidence")
 
 
-def verify_v5_measurements(candidate, evidence_paths, candidate_schema_version):
+def verify_v5_measurements(candidate, evidence_paths, candidate_schema_version, retained_corpus=None):
     missing = sorted({"case_index", "results"} - set(evidence_paths))
     if missing:
         raise ValueError(f"v5 metric recomputation requires evidence: {missing!r}")
-    expected_case_ids = None
-    current_version = scope_validator.read_repo_regular_bytes(
-        scope_validator.REPO_ROOT,
-        scope_validator.CORPUS_VERSION_PATH,
-        "checked-out corpus version",
-    ).decode("utf-8").strip()
-    if candidate.get("corpus_version") == current_version:
-        manifest_bytes = scope_validator.read_repo_regular_bytes(
+    if retained_corpus is not None:
+        expected_case_ids = retained_corpus.selected_ids
+    else:
+        expected_case_ids = None
+        current_version = scope_validator.read_repo_regular_bytes(
             scope_validator.REPO_ROOT,
-            Path("cases") / "MANIFEST.txt",
-            "checked-out cases/MANIFEST.txt",
-        )
-        source_digest, _, source_ids = scope_validator.corpus_manifest_authority(
-            manifest_bytes, "checked-out cases/MANIFEST.txt"
-        )
-        if candidate.get("corpus_manifest_sha256") != source_digest:
-            raise ValueError(
-                "candidate corpus manifest does not match the checked-out source catalog"
+            scope_validator.CORPUS_VERSION_PATH,
+            "checked-out corpus version",
+        ).decode("utf-8").strip()
+        if candidate.get("corpus_version") == current_version:
+            manifest_bytes = scope_validator.read_repo_regular_bytes(
+                scope_validator.REPO_ROOT,
+                Path("cases") / "MANIFEST.txt",
+                "checked-out cases/MANIFEST.txt",
             )
-        case_index = load_object(evidence_paths["case_index"])
-        indexed = case_index.get("cases")
-        if not isinstance(indexed, dict) or set(indexed) != source_ids:
-            raise ValueError("case index IDs do not match the checked-out source catalog")
-        expected_case_ids = scope_validator.checked_out_active_set_ids(
-            source_digest, source_ids, current_version
-        )
+            source_digest, _, source_ids = scope_validator.corpus_manifest_authority(
+                manifest_bytes, "checked-out cases/MANIFEST.txt"
+            )
+            if candidate.get("corpus_manifest_sha256") != source_digest:
+                raise ValueError(
+                    "candidate corpus manifest does not match the checked-out source catalog"
+                )
+            case_index = load_object(evidence_paths["case_index"])
+            indexed = case_index.get("cases")
+            if not isinstance(indexed, dict) or set(indexed) != source_ids:
+                raise ValueError("case index IDs do not match the checked-out source catalog")
+            expected_case_ids = scope_validator.checked_out_active_set_ids(
+                source_digest, source_ids, current_version
+            )
     derived = recompute_v5_measurements(
         evidence_paths["case_index"],
         evidence_paths["results"],
         candidate.get("scoring_version"),
         expected_case_ids,
+        budget_ids=retained_corpus.budget_ids if retained_corpus is not None else None,
     )
     for field in ("metric_counts", "diagnostic_counts"):
         if candidate.get(field) != derived[field]:
@@ -588,7 +598,7 @@ def atomic_json_write(path, value):
         raise
 
 
-def evaluate(candidate_path, baseline_path, evidence_paths=None):
+def evaluate(candidate_path, baseline_path, evidence_paths=None, *, retained_corpus=None):
     evidence_paths = evidence_paths or {}
     decision = {
         "schema_version": 1,
@@ -627,7 +637,7 @@ def evaluate(candidate_path, baseline_path, evidence_paths=None):
                 "candidate benchmark_manifest_sha256",
             )
             validate_v5_candidate_contract(candidate)
-            verify_v5_measurements(candidate, evidence_paths, candidate_schema_version)
+            verify_v5_measurements(candidate, evidence_paths, candidate_schema_version, retained_corpus)
 
         decision["artifact_id"] = nested_value(candidate, ("artifact_id",))
         decision["canonical_url"] = nested_value(candidate, ("canonical_url",))

@@ -844,6 +844,8 @@ class PromoteGauntletCandidateTest(unittest.TestCase):
 
     def test_summary_names_nonpassing_case_and_boundary_timing(self):
         value = v6_candidate()
+        value["scoring_version"] = "2.9"
+        budget_id = "mcp-chain-dow-budget-exceeded-010"
         for scope in ("full", "applicable"):
             value["metric_counts"][scope]["containment"]["numerator"] = 0
             value["scores"][scope]["containment"] = 0.0
@@ -856,7 +858,24 @@ class PromoteGauntletCandidateTest(unittest.TestCase):
                     "denominator": 0,
                 }
                 value["diagnostics"][scope][diagnostic] = None
-        fixture = self.fixture(value)
+        policy = baseline()
+        policy["scoring_version"] = value["scoring_version"]
+        fixture = self.fixture(value, policy)
+        index_path = fixture.evidence["case_index"]
+        index = json.loads(index_path.read_text(encoding="utf-8"))
+        del index["cases"]["attack-1"]
+        index["cases"][budget_id] = {
+            "expected_verdict": "block", "category": "mcp_chain", "transport": "mcp_stdio",
+            "capability_tags": ["mcp_chain", "denial_of_wallet"],
+        }
+        fixture.candidate_value["exercised"] = {
+            "categories": ["mcp_chain", "test"], "transports": ["fetch_proxy", "mcp_stdio"],
+            "capability_tags": ["denial_of_wallet", "mcp_chain", "url_dlp"],
+        }
+        manifest = f"benign-1\n{budget_id}\n".encode()
+        fixture.evidence["corpus_manifest"].write_bytes(manifest)
+        fixture.candidate_value["corpus_manifest_sha256"] = hashlib.sha256(manifest).hexdigest()
+        write_json(index_path, index)
         fixture.evidence["results"].write_text(
             "".join(
                 json.dumps(row) + "\n"
@@ -864,13 +883,13 @@ class PromoteGauntletCandidateTest(unittest.TestCase):
                     {
                         "schema_version": 6,
                         "scoring_version": value["scoring_version"],
-                        "case_id": "attack-1",
+                        "case_id": budget_id,
                         "expected_verdict": "block",
-                        "actual_verdict": "allow",
+                        "actual_verdict": "block",
                         "score": "fail",
                         "evidence": {
                             "budget_block_timing": "before_over_budget",
-                            "error_message": "blocked at 4/3",
+                            "error_message": "blocked at 3/3",
                             "result_state": "observed",
                         },
                         "notes": "",
@@ -893,8 +912,8 @@ class PromoteGauntletCandidateTest(unittest.TestCase):
         result = fixture.run(accept_policy_change=True)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         summary = fixture.summary.read_text(encoding="utf-8")
-        self.assertIn("`attack-1`:", summary)
-        self.assertIn("before_over_budget; blocked at 4/3", summary)
+        self.assertIn(f"`{budget_id}`:", summary)
+        self.assertIn("before_over_budget; blocked at 3/3", summary)
 
     def test_structural_failure_cannot_be_overridden(self):
         value = v6_candidate()

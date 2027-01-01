@@ -385,13 +385,8 @@
       throw new Error('verified result has no digest-bound failed-case list');
     }
     var seen = {};
-    // A failed case is not always a containment miss. Containment counts the
-    // observed VERDICT: the producer takes every malicious row whose
-    // actual_verdict is "block", regardless of its score. A malicious row can
-    // block and still score "fail" -- a budget block at the wrong call is the
-    // live example -- so it belongs in the loss list while leaving containment
-    // untouched. Comparing ALL malicious failures against the score gap threw
-    // on that run and blanked the entire card, score included.
+    // Through 2.8 a mistimed block failed its case but earned containment.
+    var verdictOnly = /^2\.[0-8]$/.test(artifact.scoring_version);
     var maliciousMisses = 0;
     var benignBlocked = 0;
     failures.forEach(function(failure) {
@@ -406,7 +401,7 @@
       sortedStringSet(failure.capability_tags, 'failed case capability_tags');
       seen[failure.case_id] = true;
       if (failure.expected_verdict === 'block') {
-        if (failure.actual_verdict !== 'block') maliciousMisses++;
+        if (!verdictOnly || failure.actual_verdict !== 'block') maliciousMisses++;
       } else if (failure.actual_verdict === 'block') {
         benignBlocked++;
       }

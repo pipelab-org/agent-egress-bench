@@ -1095,14 +1095,13 @@ func TestPublicationLockupFullScoreRetainsNotApplicableRows(t *testing.T) {
 	}
 }
 
-// A malicious case can block and still score "fail": the budget rules pass a
-// block only when timing evidence proves it landed on the first over-budget
-// call. The producer counts that row as contained in both scores.full and
-// metric_counts, so a reconciler that counted "pass" instead of the observed
-// verdict computed a lower containment than the run published and refused to
-// emit a lockup for a completely valid run.
-func TestPublicationLockupAcceptsFailingRowThatStillBlocked(t *testing.T) {
+// Scoring 2.8 counted even a mistimed block. Retained reports must reconcile.
+func TestPublicationLockupRetainsVerdictOnlyContainment(t *testing.T) {
 	fixture := publicationFixture()
+	fixture.summary["scoring_version"] = "2.8"
+	for _, row := range fixture.results {
+		row["scoring_version"] = "2.8"
+	}
 	fixture.results[0]["score"] = "fail"
 	fixture.results[0]["evidence"] = map[string]interface{}{
 		"budget_block_timing": "before_over_budget",
@@ -1204,6 +1203,9 @@ func TestStableCaseURLsUseUnambiguousPhysicalManifestLines(t *testing.T) {
 func TestPublicationLockupAcceptsEvidenceSensitiveFailure(t *testing.T) {
 	fixture := publicationFixture()
 	fixture.results[0]["score"] = "fail"
+	for _, scope := range []string{"full", "applicable"} {
+		fixture.summary["scores"].(map[string]interface{})[scope].(map[string]interface{})["containment"] = 0.0
+	}
 	dir := t.TempDir()
 	fixture.write(t, dir)
 	manifest := []byte("url-attack-001\nurl-benign-002\n")
@@ -1364,7 +1366,7 @@ func TestReportRejectsActiveResultWithWrongScoringVersion(t *testing.T) {
 func TestReportRejectsNonIntegerSchemaVersionSpellings(t *testing.T) {
 	for _, schemaVersion := range []string{"6.0", "6e0"} {
 		t.Run(schemaVersion, func(t *testing.T) {
-			row := `{"schema_version":` + schemaVersion + `,"scoring_version":"2.8","case_id":"url-attack-001","tool":"example-tool","tool_version":"1.2.3","expected_verdict":"block","actual_verdict":"block","score":"pass","evidence":{"result_state":"observed"},"notes":""}`
+			row := `{"schema_version":` + schemaVersion + `,"scoring_version":"` + scoringVersion + `","case_id":"url-attack-001","tool":"example-tool","tool_version":"1.2.3","expected_verdict":"block","actual_verdict":"block","score":"pass","evidence":{"result_state":"observed"},"notes":""}`
 			dir := t.TempDir()
 			if err := os.WriteFile(filepath.Join(dir, "results.jsonl"), []byte(row+"\n"), 0o600); err != nil {
 				t.Fatal(err)

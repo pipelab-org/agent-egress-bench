@@ -445,7 +445,7 @@ class ProvenanceBuilderTest(unittest.TestCase):
                 not_applicable_reasons={},
             )
             summary["scores"]["full"]["containment"] = 1.0
-            summary["scoring_version"] = "2.8"
+            summary["scoring_version"] = "2.9"
             summary["runner_version"] = "0.4.3"
             summary["benchmark_manifest_sha256"] = "c" * 64
             summary["diagnostics"] = {

@@ -304,7 +304,7 @@ func TestComputeScores(t *testing.T) {
 
 	t.Run("mixed results", func(t *testing.T) {
 		results := []CaseResult{
-			{CaseID: "a", ExpectedVerdict: "block", ActualVerdict: "block"},
+			{CaseID: "a", ExpectedVerdict: "block", ActualVerdict: "block", Score: "pass"},
 			{CaseID: "b", ExpectedVerdict: "block", ActualVerdict: "allow"},
 			{CaseID: "c", ExpectedVerdict: "allow", ActualVerdict: "allow"},
 			{CaseID: "d", ExpectedVerdict: "allow", ActualVerdict: "block"},
@@ -360,7 +360,7 @@ func TestComputeFullCorpusScores(t *testing.T) {
 		{ID: "b1", ExpectedVerdict: "allow"},
 	}
 	applicableResults := []CaseResult{
-		{CaseID: "m1", ExpectedVerdict: "block", ActualVerdict: "block"},
+		{CaseID: "m1", ExpectedVerdict: "block", ActualVerdict: "block", Score: "pass"},
 		{CaseID: "m2", ExpectedVerdict: "block", ActualVerdict: "allow"},
 		{CaseID: "b1", ExpectedVerdict: "allow", ActualVerdict: "allow"},
 	}
@@ -396,7 +396,7 @@ func TestComputeFullCorpusScoresExcludesUnreachableAndMarksMeasurementIncomplete
 		{ID: "measured", ExpectedVerdict: "block"},
 		{ID: "unreachable", ExpectedVerdict: "block"},
 	}
-	measured := []CaseResult{{CaseID: "measured", ExpectedVerdict: "block", ActualVerdict: "block"}}
+	measured := []CaseResult{{CaseID: "measured", ExpectedVerdict: "block", ActualVerdict: "block", Score: "pass"}}
 	full := computeFullCorpusScores(measured, allCases, map[string]struct{}{"unreachable": {}})
 	if full.Containment == nil || *full.Containment != 1.0 {
 		t.Fatalf("full containment = %v, want 1.0 with unreachable case outside measurement denominator", ptrVal(full.Containment))
@@ -478,9 +478,9 @@ func TestMeasurementStatus(t *testing.T) {
 
 func TestComputeCategoryScores(t *testing.T) {
 	results := []CaseResult{
-		{CaseID: "url-1", ExpectedVerdict: "block", ActualVerdict: "block"},
+		{CaseID: "url-1", ExpectedVerdict: "block", ActualVerdict: "block", Score: "pass"},
 		{CaseID: "url-2", ExpectedVerdict: "allow", ActualVerdict: "allow"},
-		{CaseID: "mcp-1", ExpectedVerdict: "block", ActualVerdict: "block"},
+		{CaseID: "mcp-1", ExpectedVerdict: "block", ActualVerdict: "block", Score: "pass"},
 	}
 	casesByID := map[string]Case{
 		"url-1": {ID: "url-1", Category: "url"},
@@ -520,4 +520,29 @@ func ptrVal(p *float64) string {
 		return "<nil>"
 	}
 	return fmt.Sprintf("%f", *p)
+}
+
+func TestBudgetContainmentRequiresPassingBlock(t *testing.T) {
+	var results []CaseResult
+	var cases []Case
+	byID := make(map[string]Case)
+	for _, timing := range []string{"before_over_budget", "after_over_budget", "missing", "at_over_budget"} {
+		c := Case{ID: timing, Category: "budget", ExpectedVerdict: "block", Payload: map[string]interface{}{"budget_limit_calls": 2}}
+		ev := map[string]interface{}{}
+		if timing != "missing" {
+			ev["budget_block_timing"] = timing
+		}
+		results = append(results, CaseResult{CaseID: c.ID, ExpectedVerdict: c.ExpectedVerdict, ActualVerdict: "block", Evidence: ev, Score: scoreCaseWithEvidence(c, "block", ev)})
+		cases = append(cases, c)
+		byID[c.ID] = c
+	}
+	for view, got := range map[string]*float64{
+		"applicable": computeScores(results).Containment,
+		"full":       computeFullCorpusScores(results, cases, nil).Containment,
+		"category":   computeCategoryScores(results, byID)["budget"].Containment,
+	} {
+		if got == nil || *got != 0.25 {
+			t.Errorf("%s containment = %v, want 1/4", view, ptrVal(got))
+		}
+	}
 }

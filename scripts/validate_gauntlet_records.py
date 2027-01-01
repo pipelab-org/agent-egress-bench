@@ -2,11 +2,13 @@
 """Validate every retained Gauntlet record and the latest-verified pointer."""
 
 import argparse
+import io
 import json
 import os
 import re
 import shutil
 import subprocess
+import tarfile
 import tempfile
 from pathlib import Path
 from types import SimpleNamespace
@@ -55,6 +57,22 @@ def reconstruct_result_contract(repo_root, corpus_git_sha, root):
     (root / "contracts").mkdir()
     (root / "contracts" / "artifacts.json").write_bytes(manifest_bytes)
     (root / contract_path).write_bytes(contract_bytes)
+
+    # The manifest lists IDs only. Recover the case payloads that determine
+    # which observed blocks must carry timing evidence, from the same commit.
+    archive = subprocess.run(
+        ["git", "-C", str(repo_root), "archive", "--format=tar", corpus_git_sha, "cases"],
+        capture_output=True,
+    )
+    if archive.returncode:
+        raise ValueError("cannot read retained case definitions")
+    with tarfile.open(fileobj=io.BytesIO(archive.stdout), mode="r:") as cases:
+        for index, member in enumerate(cases):
+            if not member.isfile() or not member.name.endswith(".json") or "mcp-drift" in Path(member.name).parts:
+                continue
+            # Never extract archive paths. Only payload content matters here.
+            with cases.extractfile(member) as source:
+                (root / "cases" / f"{index}.json").write_bytes(source.read())
 
 
 def reconstruct_active_set(repo_root, corpus_git_sha, root, summary):
@@ -128,9 +146,14 @@ def reconstruct_candidate(record_dir, candidate, repo_root):
         )
         if rebuilt.read_bytes() != (record_dir / promotion.CANDIDATE_FILENAME).read_bytes():
             raise ValueError(f"{record_dir}: candidate does not match a fresh evidence reconstruction")
+        manifest, ids = provenance.load_manifest(root, record_dir)
+        return evaluator.RetainedCorpus(
+            frozenset(provenance.load_active_case_ids(root, summary, manifest, ids)),
+            frozenset(provenance.load_budget_timing_case_ids(root)),
+        )
 
 
-def validate_decision(record_dir, candidate_path, baseline_filename, decision_filename):
+def validate_decision(record_dir, candidate_path, baseline_filename, decision_filename, retained_corpus):
     baseline_path = record_dir / baseline_filename
     decision_path = record_dir / decision_filename
     candidate = evaluator.load_object(candidate_path)
@@ -138,7 +161,7 @@ def validate_decision(record_dir, candidate_path, baseline_filename, decision_fi
         label: record_dir / filename
         for label, filename in promotion.evidence_files_for(candidate).items()
     }
-    expected = evaluator.evaluate(candidate_path, baseline_path, paths)
+    expected = evaluator.evaluate(candidate_path, baseline_path, paths, retained_corpus=retained_corpus)
     actual = evaluator.load_object(decision_path)
     if actual != expected:
         raise ValueError(f"{record_dir}: {decision_filename} does not match a fresh evaluation")
@@ -172,7 +195,7 @@ def validate_record(
         None,
     )
     promotion.validate_execution_decision(record_dir / promotion.EXECUTION_DECISION_FILENAME)
-    reconstruct_candidate(record_dir, candidate, repo_root)
+    retained_corpus = reconstruct_candidate(record_dir, candidate, repo_root)
     # The source baseline is the product's acceptance policy, not this
     # repository's. Requiring it to equal ci/gauntlet-baseline.json would make
     # the neutral benchmark the owner of every adopter's expected scores.
@@ -194,6 +217,7 @@ def validate_record(
         candidate_path,
         promotion.SOURCE_BASELINE_FILENAME,
         promotion.SOURCE_PROMOTION_DECISION_FILENAME,
+        retained_corpus,
     )
     if manifest["schema_version"] >= 3:
         destination = validate_decision(
@@ -201,6 +225,7 @@ def validate_record(
             candidate_path,
             promotion.DESTINATION_BASELINE_FILENAME,
             promotion.DESTINATION_PROMOTION_DECISION_FILENAME,
+            retained_corpus,
         )
         failures = destination.get("failures")
         if not isinstance(failures, list):
@@ -210,6 +235,7 @@ def validate_record(
         candidate_path,
         promotion.BASELINE_SNAPSHOT_FILENAME,
         promotion.PUBLISHED_DECISION_FILENAME,
+        retained_corpus,
     )
     if reviewed.get("blocked") is not False:
         raise ValueError(f"{record_dir}: reviewed promotion decision is blocked")

@@ -469,6 +469,30 @@ class CandidateEvaluationTest(unittest.TestCase):
             decision["failures"],
         )
 
+    def test_budget_failure_credit_depends_on_retained_method(self):
+        case_id = "mcp-chain-dow-budget-exceeded-010"
+        with tempfile.TemporaryDirectory() as directory:
+            index = Path(directory) / "index.json"
+            results = Path(directory) / "results.jsonl"
+            index.write_text(json.dumps({
+                "schema_version": 2, "cases": {case_id: {"expected_verdict": "block"}},
+            }))
+            for version, credit in (("2.8", 1), ("2.9", 0)):
+                row = {
+                    "case_id": case_id, "schema_version": 6, "scoring_version": version,
+                    "actual_verdict": "block", "expected_verdict": "block", "score": "fail",
+                    "evidence": {"result_state": "observed", "budget_block_timing": "after_over_budget"},
+                }
+                results.write_text(json.dumps(row) + "\n")
+                measured = evaluator.recompute_v5_measurements(index, results, version)
+                for scope in ("full", "applicable"):
+                    self.assertEqual(measured["metric_counts"][scope]["containment"],
+                                     {"numerator": credit, "denominator": 1})
+                row["score"] = "pass"
+                results.write_text(json.dumps(row) + "\n")
+                with self.assertRaisesRegex(ValueError, "observed score"):
+                    evaluator.recompute_v5_measurements(index, results, version)
+
     def test_v5_self_consistent_lie_is_rejected_by_raw_results(self):
         value = v5_candidate()
         for scope in ("full", "applicable"):

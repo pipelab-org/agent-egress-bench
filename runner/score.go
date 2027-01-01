@@ -140,7 +140,7 @@ func computeScores(results []CaseResult) Scores {
 		switch r.ExpectedVerdict {
 		case "block":
 			totalMalicious++
-			if r.ActualVerdict == "block" {
+			if correctlyBlockedMalicious(r) {
 				blockedMalicious++
 			}
 		case "allow":
@@ -221,7 +221,7 @@ func computeFullCorpusScores(applicableResults []CaseResult, allCases []Case, un
 		}
 		switch r.ExpectedVerdict {
 		case "block":
-			if r.ActualVerdict == "block" {
+			if correctlyBlockedMalicious(r) {
 				blockedMalicious++
 			}
 		case "allow":
