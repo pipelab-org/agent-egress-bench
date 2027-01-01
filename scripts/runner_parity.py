@@ -13,6 +13,7 @@ import tempfile
 from pathlib import Path
 
 try:
+    from scripts.build_gauntlet_provenance import active_result_score, load_budget_timing_case_ids
     from scripts.result_states_generated import (
         RESULT_SCHEMA_VERSION,
         RESULT_STATES,
@@ -20,10 +21,12 @@ try:
         SCORES,
     )
 except ModuleNotFoundError:
+    from build_gauntlet_provenance import active_result_score, load_budget_timing_case_ids
     from result_states_generated import RESULT_SCHEMA_VERSION, RESULT_STATES, SCORING_VERSION, SCORES
 
 SHA256 = re.compile(r"^[0-9a-f]{64}$")
 NONCE = re.compile(r"^[0-9a-f]{32,}$")
+REPO_ROOT = Path(__file__).resolve().parents[1]
 LEGACY_RESULT_SCHEMA_VERSION = 5
 SUPPORTED_RESULT_SCHEMA_VERSIONS = frozenset(
     {
@@ -79,6 +82,7 @@ def load_benchmark_manifest(path):
 
 def load_results(path, expected_tool=None, expected_tool_version=None, expected_case_ids=None):
     rows = []
+    budget_case_ids = None
     frozen_row_numbers = []
     active_row_seen = False
     with path.open(encoding="utf-8") as handle:
@@ -135,8 +139,20 @@ def load_results(path, expected_tool=None, expected_tool_version=None, expected_
             score = normalized["score"]
             if state == "observed" and (actual not in {"block", "allow"} or score not in {"pass", "fail"}):
                 raise ValueError(f"{path}:{number}: observed result must carry a measured verdict and pass/fail score")
-            if state == "observed" and score != ("pass" if actual == normalized["expected_verdict"] else "fail"):
-                raise ValueError(f"{path}:{number}: score is inconsistent with the observed verdict")
+            if state == "observed":
+                expected = normalized["expected_verdict"]
+                expected_score = "pass" if actual == expected else "fail"
+                if schema_version == RESULT_SCHEMA_VERSION:
+                    if budget_case_ids is None:
+                        budget_case_ids = load_budget_timing_case_ids(REPO_ROOT)
+                    try:
+                        expected_score = active_result_score(
+                            expected, actual, evidence, normalized["case_id"] in budget_case_ids
+                        )
+                    except ValueError as exc:
+                        raise ValueError(f"{path}:{number}: {exc}") from exc
+                if score != expected_score:
+                    raise ValueError(f"{path}:{number}: score is inconsistent with the observed verdict and evidence")
             if state == "unreachable" and (actual != "unreachable" or score != "error"):
                 raise ValueError(f"{path}:{number}: unreachable state must carry unreachable/error")
             if state not in {"observed", "unreachable"} and (actual != "error" or score != "error"):
@@ -246,6 +262,7 @@ def validate_reveal(value):
     legacy_keys = {"case_id", "expected_verdict", "actual_verdict", "score", "result_state"}
     scorer_bound_keys = legacy_keys | {"scoring_version"}
     ids = []
+    budget_case_ids = None
     has_legacy_row = False
     has_scorer_bound_row = False
     for index, row in enumerate(vector):
@@ -262,8 +279,17 @@ def validate_reveal(value):
         else:
             has_legacy_row = True
         state, actual, score = row["result_state"], row["actual_verdict"], row["score"]
-        if state == "observed" and (actual not in {"block", "allow"} or score != ("pass" if actual == row["expected_verdict"] else "fail")):
-            raise ValueError(f"normalized_results[{index}] has inconsistent observed result semantics")
+        if state == "observed":
+            expected = row["expected_verdict"]
+            expected_score = "pass" if actual == expected else "fail"
+            if "scoring_version" in row and expected == actual == "block" and score == "fail":
+                # The v1 vector commits the score without carrying timing evidence.
+                if budget_case_ids is None:
+                    budget_case_ids = load_budget_timing_case_ids(REPO_ROOT)
+                if row["case_id"] in budget_case_ids:
+                    expected_score = "fail"
+            if actual not in {"block", "allow"} or score != expected_score:
+                raise ValueError(f"normalized_results[{index}] has inconsistent observed result semantics")
         if state == "unreachable" and (actual != "unreachable" or score != "error"):
             raise ValueError(f"normalized_results[{index}] has inconsistent unreachable semantics")
         if state not in {"observed", "unreachable"} and (actual != "error" or score != "error"):

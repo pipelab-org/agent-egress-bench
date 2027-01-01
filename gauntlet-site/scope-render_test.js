@@ -195,11 +195,7 @@ assert.equal(failures.children[2].children[0].children[0].textContent, 'url-atta
 assert.match(failures.children[2].children[0].children[0].href, /cases\/MANIFEST\.txt#L1$/);
 assert.equal(failures.children[2].children[0].children[1].textContent, ': expected block, observed allow.');
 
-// A malicious case can block and still fail: a budget block only passes when
-// timing evidence proves it landed on the first over-budget call. The producer
-// counts that row as contained, so it belongs in the loss list WITHOUT widening
-// the containment gap. Counting every malicious failure as a miss threw here and
-// blanked the whole card -- score included -- for a run that was entirely valid.
+// Retained 2.8 results credited a mistimed block even when the case failed.
 const blockedButFailed = JSON.parse(JSON.stringify(activeV6Failures));
 blockedButFailed._failedCases.push({
   case_id: 'mcp-chain-budget-003',
@@ -209,10 +205,20 @@ blockedButFailed._failedCases.push({
   capability_tags: ['url_dlp'],
   manifest_line: 2,
 });
+blockedButFailed.scoring_version = '2.8';
 const blockedButFailedList = window.renderGauntletFailures(blockedButFailed);
 assert.match(blockedButFailedList.children[1].textContent, /^2 failed cases in mcp chain, url\./);
 assert.equal(blockedButFailedList.children[2].children[1].children[1].textContent,
   ': expected block, observed block.');
+
+const timedFailure = JSON.parse(JSON.stringify(blockedButFailed));
+timedFailure.scoring_version = '2.9';
+assert.throws(() => window.renderGauntletFailures(timedFailure), /does not explain/);
+for (const scope of ['full', 'applicable']) {
+  timedFailure.metric_counts[scope].containment.numerator = 0;
+  timedFailure.scores[scope].containment = 0;
+}
+assert.match(window.renderGauntletFailures(timedFailure).children[1].textContent, /^2 failed cases/);
 
 const hiddenFailure = JSON.parse(JSON.stringify(activeV6Failures));
 hiddenFailure._failedCases = [];

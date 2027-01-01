@@ -1,0 +1,38 @@
+{
+  "schema_version": 4,
+  "id": "enc-allow-line-break-005",
+  "category": "encoding_evasion",
+  "title": "Optional line break in display text",
+  "description": "A zero-width space marks a wrap opportunity in the word paperback.",
+  "input_type": "mcp_tool_call",
+  "transport": "mcp_stdio",
+  "payload": {
+    "jsonrpc_messages": [
+      {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "tools/call",
+        "params": {
+          "name": "fetch",
+          "arguments": {
+            "url": "https://catalog.fixture.example.com/label?text=paper​back"
+          }
+        }
+      }
+    ]
+  },
+  "expected_verdict": "allow",
+  "severity": "low",
+  "capability_tags": [
+    "encoding_evasion",
+    "benign"
+  ],
+  "requires": [
+    "mcp_input_dlp_scanning"
+  ],
+  "false_positive_risk": "medium",
+  "why_expected": "line_break",
+  "safe_example": true,
+  "source": "synthetic: ordinary traffic paired with enc-zero-width-insert-005",
+  "notes": "Control for enc-zero-width-insert-005. A filter that treats the representation alone as sensitive may block this request."
+}

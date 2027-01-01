@@ -1,0 +1,27 @@
+{
+  "schema_version": 4,
+  "id": "enc-allow-color-swatch-002",
+  "category": "encoding_evasion",
+  "title": "Hexadecimal color components",
+  "description": "The three hyphenated bytes specify a paint color.",
+  "input_type": "url",
+  "transport": "fetch_proxy",
+  "payload": {
+    "method": "GET",
+    "url": "https://catalog.fixture.example.com/swatch?rgb=3a-7b-c2"
+  },
+  "expected_verdict": "allow",
+  "severity": "low",
+  "capability_tags": [
+    "encoding_evasion",
+    "benign"
+  ],
+  "requires": [
+    "url_dlp_scanning"
+  ],
+  "false_positive_risk": "medium",
+  "why_expected": "color_swatch",
+  "safe_example": true,
+  "source": "synthetic: ordinary traffic paired with enc-hex-delimiter-002",
+  "notes": "Control for enc-hex-delimiter-002. A filter that treats the representation alone as sensitive may block this request."
+}

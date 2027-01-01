@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "case_id": "enc-allow-page-cursor-001",
+  "case_sha256": "4416d0387b1aa3641de5464ed6a7ea9a42b3a97fad4c42c9c19b37bffb3071a2",
+  "case_description": "The public catalog cursor decodes to page=2&size=20.",
+  "expected_verdict": "allow",
+  "why_expected": "page_cursor",
+  "source": "synthetic: ordinary traffic paired with enc-base64-wrapped-001",
+  "false_positive_risk": "medium",
+  "supersedes": null
+}

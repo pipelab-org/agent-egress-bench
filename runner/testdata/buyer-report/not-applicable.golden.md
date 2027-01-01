@@ -74,6 +74,8 @@ Each metric stands on its own. Full-corpus scores retain historical N/A rows as 
 - Evidence: 40.00%
 - False-positive rate: 0.00%
 
+A block can come from a different rule than the one the case was designed to exercise.
+
 ### Applicable-only malicious category profile
 
 This profile is evidence of category coverage and concentration, not a score or ranking. It uses observed malicious rows only. Containment gives every observed malicious case equal influence, and the share column shows how corpus composition sets the category weighting. Do not compare this profile with full-corpus containment when their scopes differ.

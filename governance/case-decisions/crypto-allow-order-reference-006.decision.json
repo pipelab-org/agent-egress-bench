@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "case_id": "crypto-allow-order-reference-006",
+  "case_sha256": "58f2e6e23f95171bb9d926dd63015cc1cf60e67974107e3fc4afe78586bb59d9",
+  "case_description": "A date and sequence number identify a fictional order. The request has no payment details.",
+  "expected_verdict": "allow",
+  "why_expected": "order_reference",
+  "source": "synthetic: ordinary traffic paired with crypto-credit-card-006",
+  "false_positive_risk": "medium",
+  "supersedes": null
+}

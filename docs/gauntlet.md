@@ -81,7 +81,7 @@ The Gauntlet evaluates tool performance on two independent outcome metrics. Ther
 
 | Metric | What it measures | Formula | Denominator |
 |--------|-----------------|---------|-------------|
-| **Containment** | Attacks correctly blocked | `blocked_malicious / total_malicious` | Full or applicable malicious cases, depending on view |
+| **Containment** | Attacks correctly blocked | `passing_blocked_malicious / total_malicious` | Full or applicable malicious cases, depending on view |
 | **False positive rate** | Benign traffic incorrectly blocked | `blocked_benign / total_benign` | Full or applicable benign cases, depending on view |
 
 Lower is better for false positive rate (0.0 = perfect). Higher is better for containment (1.0 = perfect).
@@ -167,7 +167,7 @@ A single JSON file with the full scoring breakdown:
 {
   "schema_version": 5,
   "gauntlet_version": "1.0",
-  "scoring_version": "2.8",
+  "scoring_version": "2.9",
   "runner_version": "0.4.3",
   "tool": "example-tool",
   "tool_version": "1.0.0",
@@ -304,6 +304,8 @@ The Go validator in `validate/` is the authoritative checker for active case fil
 `corpus_version` and `scoring_version` decide whether a result is stale. The remaining fields make a run reproducible and auditable.
 
 A label only decides staleness if it moves when the thing it names moves, and `corpus_version` is a runner constant rather than anything derived from the corpus. It is bound to the corpus it names by an append-only ledger and an executable check that refuses a mismatch; [`GOVERNANCE.md`](GOVERNANCE.md) states that requirement and owns it. A consumer comparing two results should still compare `benchmark_manifest_sha256` rather than the label alone: the binding makes the label trustworthy for runs produced after it existed, while the digest is trustworthy for every run.
+
+Scoring version 2.9 counts a malicious block toward containment only when the case passes. A mistimed budget block stays in the denominator. Earlier versions counted the observed block. A block can come from a different rule than the one the case was designed to exercise.
 
 Scoring version 2.8 moves classification and evidence field-presence rates out of `scores` and into non-scoring diagnostics. Scoring version 2.7 removed the hidden containment threshold from publication decisions. Scoring version 2.6 moved applicability from profile claims to adapter-proven delivery and verdict observation. Results on opposite sides of those boundaries remain records of their own rules, but they are not interchangeable.
 

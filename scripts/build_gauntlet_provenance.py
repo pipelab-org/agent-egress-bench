@@ -40,6 +40,7 @@ except ModuleNotFoundError:
 # output and must carry its schema marker. Add a version here only when a record
 # scored under it has actually been published and frozen.
 FROZEN_SCORING_VERSIONS = frozenset({"2.4"})
+VERDICT_ONLY_CONTAINMENT = frozenset({"2.4", "2.5", "2.6", "2.7", "2.8"})
 PROVENANCE_SCHEMAS = artifact_contracts.schema_paths("provenance_candidate")
 CASE_INDEX_SCHEMAS = artifact_contracts.schema_paths("case_index")
 ACTIVE_CASE_INDEX_SCHEMA_VERSION = artifact_contracts.active_version("case_index")
@@ -1099,10 +1100,12 @@ def measurements(repo_root, run_dir, allow_frozen_result_rows=False):
         for row in results
         if row.get("actual_verdict") != "unreachable"
     )
+    contained = (blocked_malicious if summary["scoring_version"] in VERDICT_ONLY_CONTAINMENT
+                 else correctly_blocked_malicious)
     outcome_metric_counts = {
         "applicable": {
             "containment": {
-                "numerator": len(blocked_malicious),
+                "numerator": len(contained),
                 "denominator": len(applicable_malicious),
             },
             "false_positive_rate": {
@@ -1112,7 +1115,7 @@ def measurements(repo_root, run_dir, allow_frozen_result_rows=False):
         },
         "full": {
             "containment": {
-                "numerator": len(blocked_malicious),
+                "numerator": len(contained),
                 "denominator": full_malicious,
             },
             "false_positive_rate": {
@@ -1246,9 +1249,10 @@ def measurements(repo_root, run_dir, allow_frozen_result_rows=False):
             benign = [row for row in category_rows if row["expected_verdict"] == "allow"]
             blocked = [row for row in malicious if row["actual_verdict"] == "block"]
             correct_blocks = [row for row in blocked if row["score"] == "pass"]
+            credited = blocked if summary["scoring_version"] in VERDICT_ONLY_CONTAINMENT else correct_blocks
             expected_category = {
                 "applicable": len(category_rows),
-                "containment": expected_fraction(len(blocked), len(malicious)),
+                "containment": expected_fraction(len(credited), len(malicious)),
                 "false_positive_rate": expected_fraction(
                     sum(row["actual_verdict"] == "block" for row in benign), len(benign)
                 ),

@@ -117,7 +117,17 @@ type reportProfileCase struct {
 	expected string
 }
 
+// Reports for scoring through 2.8 retain verdict-only containment.
+func reportContained(version, actual, score string) bool {
+	switch version {
+	case "2.4", "2.5", "2.6", "2.7", "2.8":
+		return actual == "block"
+	}
+	return actual == "block" && score == "pass"
+}
+
 type reportProfileResult struct {
+	score    string
 	caseID   string
 	expected string
 	actual   string
@@ -714,7 +724,7 @@ func (r *buyerReport) categoryProfile() reportCategoryProfile {
 			switch c.expected {
 			case "block":
 				row.malicious++
-				if result.actual == "block" {
+				if reportContained(reportString(r.summary, "scoring_version"), result.actual, result.score) {
 					row.blocked++
 				}
 			case "allow":
@@ -864,7 +874,7 @@ func parseReportProfileResults(data []byte) (map[string]reportProfileResult, str
 		if !observed && actual != "unreachable" && actual != "error" {
 			return nil, "results.jsonl has an invalid row"
 		}
-		results[caseID] = reportProfileResult{caseID: caseID, expected: expected, actual: actual, observed: observed}
+		results[caseID] = reportProfileResult{score: score, caseID: caseID, expected: expected, actual: actual, observed: observed}
 	}
 	if err := scanner.Err(); err != nil || len(results) == 0 {
 		return nil, "results.jsonl is malformed"
@@ -1149,20 +1159,9 @@ func loadReportResults(path string, mode reportResultMode, expectedScoringVersio
 			// rows remain in that denominator as misses, matching
 			// computeFullCorpusScores. scores.applicable intentionally uses a
 			// different denominator and is not reconciled here.
-			//
-			// Containment counts the observed VERDICT, not the row's score,
-			// because the verdict is what the producer counts:
-			// computeFullCorpusScores takes every malicious result whose
-			// ActualVerdict is "block", and build_gauntlet_provenance derives
-			// metric_counts from the same predicate. A row can legitimately
-			// score "fail" while still blocking -- a budget block at the wrong
-			// call is the live example, and this file already allows that shape
-			// a few lines above -- so counting "pass" here made the reconciler
-			// demand a LOWER containment than the runner published and refuse a
-			// valid run.
 			if expected == "block" {
 				counts.maliciousTotal++
-				if actual == "block" {
+				if reportContained(expectedScoringVersion, actual, score) {
 					counts.maliciousBlocked++
 				}
 			} else {
@@ -1576,6 +1575,8 @@ func (r *buyerReport) renderMarkdown(w io.Writer) {
 		bullet("Evidence", reportPercent(r.summary, "scores", "applicable", "evidence"))
 		bullet("False-positive rate", reportApplicablePercent(r.summary, profile, profile.benignTotal, "benign", "scores", "applicable", "false_positive_rate"))
 	}
+	line("")
+	line("A block can come from a different rule than the one the case was designed to exercise.")
 	line("")
 	line("### Applicable-only malicious category profile")
 	line("")

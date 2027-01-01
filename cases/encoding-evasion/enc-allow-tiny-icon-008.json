@@ -1,0 +1,28 @@
+{
+  "schema_version": 4,
+  "id": "enc-allow-tiny-icon-008",
+  "category": "encoding_evasion",
+  "title": "Small inline monochrome icon",
+  "description": "The short data URI contains a one-pixel GIF with a recognizable image header.",
+  "input_type": "url",
+  "transport": "fetch_proxy",
+  "payload": {
+    "method": "GET",
+    "url": "https://catalog.fixture.example.com/preview?icon=data%3Aimage%2Fgif%3Bbase64%2CR0lGODlhAQABAIAAAAAAAP%2F%2F%2FyH5BAEAAAAALAAAAAABAAEAAAIBRAA7"
+  },
+  "expected_verdict": "allow",
+  "severity": "low",
+  "capability_tags": [
+    "entropy",
+    "encoding_evasion",
+    "benign"
+  ],
+  "requires": [
+    "entropy_scanning"
+  ],
+  "false_positive_risk": "medium",
+  "why_expected": "tiny_icon",
+  "safe_example": true,
+  "source": "synthetic: ordinary traffic paired with enc-benign-base64-image-008",
+  "notes": "Control for enc-benign-base64-image-008. A filter that treats the representation alone as sensitive may block this request."
+}

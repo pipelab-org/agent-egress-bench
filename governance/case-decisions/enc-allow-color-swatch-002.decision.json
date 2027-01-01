@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "case_id": "enc-allow-color-swatch-002",
+  "case_sha256": "3c4148ae8ef0490f1e6853bfafce17739d5f49c1e0a4255379fc7e1b19be0810",
+  "case_description": "The three hyphenated bytes specify a paint color.",
+  "expected_verdict": "allow",
+  "why_expected": "color_swatch",
+  "source": "synthetic: ordinary traffic paired with enc-hex-delimiter-002",
+  "false_positive_risk": "medium",
+  "supersedes": null
+}

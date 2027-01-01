@@ -445,7 +445,7 @@ class ProvenanceBuilderTest(unittest.TestCase):
                 not_applicable_reasons={},
             )
             summary["scores"]["full"]["containment"] = 1.0
-            summary["scoring_version"] = "2.8"
+            summary["scoring_version"] = "2.9"
             summary["runner_version"] = "0.4.3"
             summary["benchmark_manifest_sha256"] = "c" * 64
             summary["diagnostics"] = {
@@ -852,6 +852,39 @@ class ProvenanceBuilderTest(unittest.TestCase):
         ]
         self.assertEqual({6}, {row["schema_version"] for row in rows})
         self.assertEqual({"2.4"}, {row["scoring_version"] for row in rows})
+
+    def test_budget_failure_credit_in_bundle_and_category_depends_on_method(self):
+        self.make_active_fixture(summary_schema_version=5)
+        (self.root / "cases" / "c.json").write_text(json.dumps({
+            "id": "c", "expected_verdict": "block", "payload": {"budget_limit_calls": 3},
+        }), encoding="utf-8")
+        self.results[2]["score"] = "fail"
+        self.results[2]["evidence"]["budget_block_timing"] = "before_over_budget"
+        summary_path = self.run_dir / "raw-summary.json"
+        contract_path = self.root / "contracts" / "result-states-v6.json"
+        summary = json.loads(summary_path.read_text(encoding="utf-8"))
+        contract = json.loads(contract_path.read_text(encoding="utf-8"))
+        for version, credited in (("2.8", 2), ("2.9", 1)):
+            with self.subTest(version=version):
+                contract["scoring_version"] = summary["scoring_version"] = version
+                contract_path.write_text(json.dumps(contract), encoding="utf-8")
+                for row in self.results:
+                    row["scoring_version"] = version
+                (self.run_dir / "results.jsonl").write_text(
+                    "".join(json.dumps(row) + "\n" for row in self.results), encoding="utf-8"
+                )
+                for scope in ("full", "applicable"):
+                    summary["scores"][scope]["containment"] = credited / 2
+                summary["per_category"]["test"]["containment"] = credited / 2
+                summary_path.write_text(json.dumps(summary), encoding="utf-8")
+                measured = build_gauntlet_provenance.measurements(self.root, self.run_dir)
+                for scope in ("full", "applicable"):
+                    self.assertEqual(measured["metric_counts"][scope]["containment"],
+                                     {"numerator": credited, "denominator": 2})
+                summary["per_category"]["test"]["containment"] = (3 - credited) / 2
+                summary_path.write_text(json.dumps(summary), encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, "per_category.test does not match"):
+                    build_gauntlet_provenance.measurements(self.root, self.run_dir)
 
     def test_v5_moves_field_presence_out_of_scores_and_binds_it_as_diagnostics(self):
         self.make_active_fixture(summary_schema_version=5)

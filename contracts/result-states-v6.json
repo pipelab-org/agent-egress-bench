@@ -2,7 +2,7 @@
   "contract": "aeb.result-states",
   "format": 1,
   "result_schema_version": 6,
-  "scoring_version": "2.8",
+  "scoring_version": "2.9",
   "expected_verdicts": [
     "allow",
     "block"

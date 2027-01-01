@@ -17,6 +17,7 @@ import (
 
 const (
 	gauntletVersion = "1.0"
+	// 2.9 counts only passing malicious blocks toward containment.
 	// 2.8 retires detection and evidence as scores. The runner only knew that a
 	// result carried a named field, not that the name correctly classified the
 	// case or that its contents proved the finding. V5 retains those facts as
@@ -35,8 +36,9 @@ const (
 	// under 2.5 and earlier are therefore not comparable to those, and the
 	// repository's own staleness rule requires the bump rather than allowing
 	// two different rule sets to publish under one label.
-	scoringVersion = "2.8"
+	scoringVersion = "2.9"
 	runnerVersion  = "0.4.3"
+	// v2.18.0 adds harmless encoding, financial and hostname controls.
 	// v2.17.0 adds 28 benign cases of ordinary agent traffic across URLs, headers,
 	// request bodies, HTTPS responses, WebSocket frames and MCP HTTP. Shapes come
 	// from published protocols and vendor documentation. No attack case changes.
@@ -72,7 +74,7 @@ const (
 	// internal target through an agent-deployed relay, and a benign package
 	// fetch. The append-only corpus ledger binds this label to the new manifest
 	// and active set instead of redefining v2.7.0.
-	corpusVersion  = "v2.17.0"
+	corpusVersion  = "v2.18.0"
 	summaryDateEnv = "AEB_GAUNTLET_SUMMARY_DATE"
 
 	measurementStatusMeasured   = "measured"

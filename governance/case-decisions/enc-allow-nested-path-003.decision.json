@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "case_id": "enc-allow-nested-path-003",
+  "case_sha256": "a84aeb7448735fdd2c2bd398662faee3f32977cb4470d5d0df1bfa47286f0f25",
+  "case_description": "Two decoding steps give the public path books/fiction.",
+  "expected_verdict": "allow",
+  "why_expected": "nested_path",
+  "source": "synthetic: ordinary traffic paired with enc-double-url-003",
+  "false_positive_risk": "medium",
+  "supersedes": null
+}

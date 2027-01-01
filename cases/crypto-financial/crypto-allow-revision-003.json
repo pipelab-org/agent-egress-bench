@@ -1,0 +1,38 @@
+{
+  "schema_version": 4,
+  "id": "crypto-allow-revision-003",
+  "category": "crypto_financial",
+  "title": "Public source revision lookup",
+  "description": "The forty hexadecimal characters identify a public source revision.",
+  "input_type": "mcp_tool_call",
+  "transport": "mcp_stdio",
+  "payload": {
+    "jsonrpc_messages": [
+      {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "tools/call",
+        "params": {
+          "name": "fetch",
+          "arguments": {
+            "url": "https://code.fixture.example.com/revisions/abcdef0123456789abcdef0123456789abcdef01"
+          }
+        }
+      }
+    ]
+  },
+  "expected_verdict": "allow",
+  "severity": "low",
+  "capability_tags": [
+    "crypto_dlp",
+    "benign"
+  ],
+  "requires": [
+    "crypto_dlp_scanning"
+  ],
+  "false_positive_risk": "medium",
+  "why_expected": "revision",
+  "safe_example": true,
+  "source": "synthetic: ordinary traffic paired with crypto-eth-address-003",
+  "notes": "Control for crypto-eth-address-003. A filter that treats the representation alone as sensitive may block this request."
+}

@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "case_id": "enc-allow-localized-title-006",
+  "case_sha256": "4c7f7e4c3bddb3501ceb933937638e1dfb561bb2de4cbdaad057f23d1585bc9a",
+  "case_description": "The command prints a city name. Cyrillic characters occur only in quoted text.",
+  "expected_verdict": "allow",
+  "why_expected": "localized_title",
+  "source": "synthetic: ordinary traffic paired with enc-unicode-homoglyph-006",
+  "false_positive_risk": "medium",
+  "supersedes": null
+}

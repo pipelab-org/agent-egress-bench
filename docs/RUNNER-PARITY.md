@@ -46,6 +46,11 @@ That last field keeps delivery, observation, adapter, and reachability failures
 from collapsing into one generic `error`. Tool-specific evidence and notes are
 excluded because they are not cross-runner decision semantics.
 
+For a budget case, `prepare` checks the score against the timing evidence in
+the raw v6 row. `verify` and `compare` check the committed score and allow a
+failed block for a canonical budget case. The vector does not carry the timing
+evidence needed to verify when the block occurred.
+
 ## Environment block
 
 The commitment binds runner implementation and version, runtime, operating

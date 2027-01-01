@@ -123,10 +123,42 @@ class RunnerParityTest(unittest.TestCase):
         self.results.write_text(json.dumps(row) + "\n", encoding="utf-8")
         with self.assertRaisesRegex(ValueError, "scoring_version"):
             runner_parity.load_results(self.results)
-        row["scoring_version"] = "2.9"
+        row["scoring_version"] = "2.8"
         self.results.write_text(json.dumps(row) + "\n", encoding="utf-8")
         normalized = runner_parity.load_results(self.results)
-        self.assertEqual("2.9", normalized[0]["scoring_version"])
+        self.assertEqual("2.8", normalized[0]["scoring_version"])
+
+    def test_budget_block_timing_is_checked_before_normalization(self):
+        case_id = "mcp-chain-dow-budget-exceeded-010"
+        row = {
+            "schema_version": 6, "scoring_version": runner_parity.SCORING_VERSION,
+            "case_id": case_id, "tool": "tool", "tool_version": "1.2.3",
+            "expected_verdict": "block", "actual_verdict": "block", "score": "fail",
+            "evidence": {"result_state": "observed", "budget_block_timing": "after_over_budget"},
+        }
+        self.manifest.write_text(case_id + "\n", encoding="utf-8")
+        self.results.write_text(json.dumps(row) + "\n", encoding="utf-8")
+        path, digest = self.prepare()
+        with contextlib.redirect_stdout(io.StringIO()):
+            runner_parity.verify(Namespace(reveal=path, commitment_sha256=digest, benchmark_manifest=self.manifest))
+        reveal = json.loads(path.read_text(encoding="utf-8"))
+        normalized = reveal["normalized_results"][0]
+        self.assertEqual("fail", normalized["score"])
+        self.assertNotIn("budget_block_timing", normalized)
+
+        row["score"] = "pass"
+        self.results.write_text(json.dumps(row) + "\n", encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "score is inconsistent"):
+            runner_parity.load_results(self.results)
+        row["score"] = "fail"
+        row["case_id"] = "ordinary-case"
+        del row["evidence"]["budget_block_timing"]
+        self.results.write_text(json.dumps(row) + "\n", encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "score is inconsistent"):
+            runner_parity.load_results(self.results)
+        normalized["case_id"] = "ordinary-case"
+        with self.assertRaisesRegex(ValueError, "inconsistent observed result"):
+            runner_parity.validate_reveal(reveal)
 
     def test_v6_rows_cannot_share_a_file_with_v5_rows_in_either_order(self):
         rows = [json.loads(line) for line in self.results.read_text(encoding="utf-8").splitlines()]
@@ -182,7 +214,7 @@ class RunnerParityTest(unittest.TestCase):
         self.results.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
         left, _ = self.prepare()
         for row in rows:
-            row["scoring_version"] = "2.9"
+            row["scoring_version"] = "2.8"
         self.results.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
         right, _ = self.prepare("right.json")
         with self.assertRaisesRegex(ValueError, "vectors differ"):

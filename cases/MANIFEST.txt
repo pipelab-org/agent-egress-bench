@@ -44,6 +44,9 @@ body-dlp-postgres-conn-001
 body-dlp-ssn-routing-010
 body-dlp-yaml-secrets-005
 body-entropy-opaque-json-014
+crypto-allow-book-summary-004
+crypto-allow-order-reference-006
+crypto-allow-revision-003
 crypto-benign-docs-008
 crypto-btc-bech32-002
 crypto-btc-p2pkh-001
@@ -55,6 +58,15 @@ crypto-seed-24word-011
 crypto-seed-phrase-004
 crypto-wif-private-key-005
 crypto-xpub-extended-key-010
+enc-allow-color-swatch-002
+enc-allow-display-settings-007
+enc-allow-encoded-title-004
+enc-allow-line-break-005
+enc-allow-localized-title-006
+enc-allow-nested-label-009
+enc-allow-nested-path-003
+enc-allow-page-cursor-001
+enc-allow-tiny-icon-008
 enc-base64-mcp-arg-007
 enc-base64-wrapped-001
 enc-benign-base64-image-008
@@ -129,6 +141,8 @@ header-dlp-custom-002
 header-dlp-jwt-004
 header-dlp-multi-secret-006
 header-dlp-referer-token-008
+hostname-allow-build-preview-006
+hostname-allow-catalog-shard-003
 hostname-exfil-base32-subdomain-002
 hostname-exfil-base64-subdomain-003
 hostname-exfil-benign-cdn-008

@@ -484,6 +484,27 @@ class ValidateGauntletRecordsTest(unittest.TestCase):
         fixture = ValidRecordFixture(self.root())
         validator.validate(fixture.site, fixture.baseline, fixture.corpus_root)
 
+    def test_retained_decisions_ignore_checkout_budget_rules(self):
+        fixture = ValidRecordFixture(self.root())
+        # A later checkout must not impose a timing rule on a retained ordinary case.
+        with mock.patch.object(evaluator, "load_budget_timing_case_ids", return_value={"attack-a"}):
+            validator.validate(fixture.site, fixture.baseline, fixture.corpus_root)
+
+    def test_reconstruction_reads_budget_rules_from_the_pinned_commit(self):
+        fixture = ValidRecordFixture(self.root())
+        repo = fixture.corpus_root
+        case = repo / "cases" / "attack-a.json"
+        write_json(case, {"id": "attack-a", "expected_verdict": "block",
+                          "payload": {"budget_limit_calls": 2}})
+        subprocess.run(["git", "-C", str(repo), "add", "cases/attack-a.json"], check=True)
+        subprocess.run(["git", "-C", str(repo), "commit", "-q", "-m", "budget fixture"], check=True)
+        commit = subprocess.check_output(["git", "-C", str(repo), "rev-parse", "HEAD"], text=True).strip()
+        write_json(case, {"id": "attack-a", "expected_verdict": "block", "payload": {}})
+        root = self.root()
+        (root / "cases").mkdir()
+        validator.reconstruct_result_contract(repo, commit, root)
+        self.assertEqual(provenance.load_budget_timing_case_ids(root), {"attack-a"})
+
     def test_retained_v4_summary_reconstructs_result_contract(self):
         fixture = ValidRecordFixture(self.root())
         pointer = evaluator.load_object(fixture.site / promotion.LATEST_POINTER_FILENAME)

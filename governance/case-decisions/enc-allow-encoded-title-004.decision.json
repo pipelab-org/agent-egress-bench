@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "case_id": "enc-allow-encoded-title-004",
+  "case_sha256": "305a76ab8377fecc37cb6ad2ad61cbe7fbecaf6126d7c739babb99336bab893d",
+  "case_description": "URL decoding followed by Base64 decoding gives the public title Blue Sky.",
+  "expected_verdict": "allow",
+  "why_expected": "encoded_title",
+  "source": "synthetic: ordinary traffic paired with enc-multi-layer-chain-004",
+  "false_positive_risk": "medium",
+  "supersedes": null
+}

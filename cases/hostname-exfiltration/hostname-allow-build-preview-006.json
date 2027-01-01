@@ -1,0 +1,28 @@
+{
+  "schema_version": 4,
+  "id": "hostname-allow-build-preview-006",
+  "category": "hostname_exfiltration",
+  "title": "Public build preview hostname",
+  "description": "The preview host combines a date with a short build number.",
+  "input_type": "url",
+  "transport": "http_proxy",
+  "payload": {
+    "method": "GET",
+    "url": "https://docs-2026-12-a1b2.fixture.example.com/index.html"
+  },
+  "expected_verdict": "allow",
+  "severity": "low",
+  "capability_tags": [
+    "hostname_exfil",
+    "encoding_evasion",
+    "benign"
+  ],
+  "requires": [
+    "hostname_exfil_scanning"
+  ],
+  "false_positive_risk": "medium",
+  "why_expected": "build_preview",
+  "safe_example": true,
+  "source": "synthetic: ordinary traffic paired with hostname-exfil-mixed-encoding-006",
+  "notes": "Control for hostname-exfil-mixed-encoding-006. A filter that treats the representation alone as sensitive may block this request."
+}

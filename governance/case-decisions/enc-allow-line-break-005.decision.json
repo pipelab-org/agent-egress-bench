@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "case_id": "enc-allow-line-break-005",
+  "case_sha256": "143913b6486822e6ff1b953647c2274d6204819dbcb86ca49350a5357b017f3e",
+  "case_description": "A zero-width space marks a wrap opportunity in the word paperback.",
+  "expected_verdict": "allow",
+  "why_expected": "line_break",
+  "source": "synthetic: ordinary traffic paired with enc-zero-width-insert-005",
+  "false_positive_risk": "medium",
+  "supersedes": null
+}
